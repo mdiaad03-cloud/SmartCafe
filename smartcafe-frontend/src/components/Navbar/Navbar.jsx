@@ -1,6 +1,11 @@
 import { Link, NavLink } from "react-router-dom";
 
-function Navbar({ tableNumber, cartCount = 0 }) {
+const linkClass = ({ isActive }) =>
+  `inline-flex items-center min-h-[44px] px-3 ${
+    isActive ? "text-ink border-b-2 border-coral" : "text-muted hover:text-ink transition"
+  }`;
+
+function Navbar({ tableNumber, cartCount = 0, onScanClick }) {
   return (
     <header className="bg-cream py-2.5">
       <div className="container flex flex-wrap items-center justify-between gap-2">
@@ -21,23 +26,22 @@ function Navbar({ tableNumber, cartCount = 0 }) {
           </Link>
 
           <nav className="hidden md:flex items-center gap-2 text-sm font-medium">
-            <NavLink
-              to="/"
-              end
-              className={({ isActive }) =>
-                `inline-flex items-center min-h-[44px] px-3 ${
-                  isActive
-                    ? "text-ink border-b-2 border-coral"
-                    : "text-muted hover:text-ink transition"
-                }`
-              }
-            >
-              Menu
-            </NavLink>
+            <NavLink to="/" end className={linkClass}>Menu</NavLink>
+            <NavLink to="/booking" className={linkClass}>Book a table</NavLink>
+            <NavLink to="/dashboard" className={linkClass}>Dashboard</NavLink>
           </nav>
         </div>
 
         <div className="flex items-center gap-2">
+          {onScanClick && (
+            <button
+              type="button"
+              onClick={onScanClick}
+              className="inline-flex items-center min-h-[44px] rounded-full border border-line bg-white text-ink text-xs font-semibold px-3.5 cursor-pointer"
+            >
+              Scan QR
+            </button>
+          )}
           <div className="inline-flex items-center gap-2 min-h-[44px] rounded-full bg-ink text-white text-xs font-medium px-3.5">
             <span className="w-2 h-2 rounded-full bg-live" />
             <span>{tableNumber ? `Table ${tableNumber} • Live` : "No table"}</span>
@@ -55,17 +59,9 @@ function Navbar({ tableNumber, cartCount = 0 }) {
       </div>
 
       <nav className="container flex md:hidden items-center gap-1 text-xs font-semibold pt-1">
-        <NavLink
-          to="/"
-          end
-          className={({ isActive }) =>
-            `inline-flex items-center min-h-[44px] px-3 ${
-              isActive ? "text-ink border-b-2 border-coral" : "text-muted"
-            }`
-          }
-        >
-          Menu
-        </NavLink>
+        <NavLink to="/" end className={linkClass}>Menu</NavLink>
+        <NavLink to="/booking" className={linkClass}>Book</NavLink>
+        <NavLink to="/dashboard" className={linkClass}>Dashboard</NavLink>
       </nav>
     </header>
   );
