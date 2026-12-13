@@ -368,6 +368,18 @@ npm run dev -- --host 0.0.0.0 --port 5173
 | `/booking` | Table availability finder & reservations |
 | `/dashboard` | Barista order queue, active tables & bookings |
 | `/dashboard/qr` | Printable & downloadable table QR codes |
+| `/admin/login` | Admin sign-in (required for `/dashboard` and `/dashboard/qr`) |
+
+### Admin Login
+The barista dashboard and admin actions (adding categories, menu items and tables, changing order status, ending table sessions) need an admin JWT. Customer pages stay public.
+1. Set the admin password (and, in production, the JWT secret) as environment variables before starting the backend:
+   ```powershell
+   $env:ADMIN_PASSWORD = "<choose-a-strong-password>"
+   $env:APP_JWT_SECRET = "<random-string-of-32+-characters>"   # required with the prod profile
+   .\mvnw.cmd spring-boot:run
+   ```
+   On first start `AdminSeeder` creates `admin@smartcafe.com` (override with `ADMIN_EMAIL`). If `ADMIN_PASSWORD` is empty, no admin is created. On Render, `APP_JWT_SECRET` is generated automatically and `ADMIN_PASSWORD` is set in the dashboard.
+2. Open `/admin/login`, sign in, and you are sent to `/dashboard`. Tokens last 24 hours (`APP_JWT_EXPIRATION_MS`); use **Log out** on the dashboard to end the session.
 
 ### 5. Cloud Deployment (`prod` Profile + Docker + Vercel)
 - **Backend (`smartcafe/Dockerfile` & `render.yaml`)**:

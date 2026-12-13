@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import DashboardOrders from "../components/DashboardOrders/DashboardOrders";
 import DashboardTables from "../components/DashboardTables/DashboardTables";
 import { getOrders, updateOrderStatus } from "../services/orderService";
 import { endSession, getTables } from "../services/tableService";
+import { logout } from "../services/authService";
 
 const POLL_MS = 5000;
 
 function DashboardPage() {
+  const navigate = useNavigate();
   const [tab, setTab] = useState("orders");
   const [orders, setOrders] = useState([]);
   const [tables, setTables] = useState([]);
@@ -86,6 +88,11 @@ function DashboardPage() {
     }
   }
 
+  function handleLogout() {
+    logout();
+    navigate("/admin/login", { replace: true });
+  }
+
   const count = (status) => orders.filter((o) => o.status === status).length;
 
   const tabClass = (name) =>
@@ -98,9 +105,18 @@ function DashboardPage() {
           <h1 className="font-display text-2xl font-extrabold text-ink">Barista dashboard</h1>
           <p className="text-xs text-muted">Refreshes every {POLL_MS / 1000} seconds</p>
         </div>
-        <Link to="/dashboard/qr" className="inline-flex items-center min-h-[44px] text-sm font-semibold text-coral underline">
-          Table QR codes →
-        </Link>
+        <div className="flex items-center gap-4">
+          <Link to="/dashboard/qr" className="inline-flex items-center min-h-[44px] text-sm font-semibold text-coral underline">
+            Table QR codes →
+          </Link>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="inline-flex items-center min-h-[44px] rounded-full border border-line bg-white text-ink text-xs font-semibold px-4 cursor-pointer transition hover:border-ink"
+          >
+            Log out
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-3 gap-3 mb-6">

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Layout from "./layouts/Layout";
 import MenuPage from "./pages/MenuPage";
 import OrderPage from "./pages/OrderPage";
@@ -7,6 +7,8 @@ import BookingPage from "./pages/BookingPage";
 import DashboardPage from "./pages/DashboardPage";
 import QrCodesPage from "./pages/QrCodesPage";
 import NotFoundPage from "./pages/NotFoundPage";
+import AdminLoginPage from "./pages/AdminLoginPage";
+import AdminRoute from "./components/AdminRoute/AdminRoute";
 
 const STORAGE_KEY = "smartcafe_session";
 const NAME_KEY = "smartcafe_name";
@@ -64,8 +66,10 @@ function App() {
           <Route path="/table/:qrToken" element={menuPage} />
           <Route path="/order/:orderId" element={<OrderPage />} />
           <Route path="/booking" element={<BookingPage />} />
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/dashboard/qr" element={<QrCodesPage />} />
+          <Route path="/admin" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/admin/login" element={<AdminLoginPage />} />
+          <Route path="/dashboard" element={<AdminRoute><DashboardPage /></AdminRoute>} />
+          <Route path="/dashboard/qr" element={<AdminRoute><QrCodesPage /></AdminRoute>} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
