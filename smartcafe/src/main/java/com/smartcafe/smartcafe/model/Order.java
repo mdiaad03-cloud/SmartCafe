@@ -25,6 +25,8 @@ public class Order {
     private double total;
     private String status;
     private LocalDateTime createdAt;
+    private String paymentStatus = "UNPAID";
+    private String paymentMethod;
     @ManyToOne 
     @JoinColumn (name="session_id")
     private TableSession tableSession;

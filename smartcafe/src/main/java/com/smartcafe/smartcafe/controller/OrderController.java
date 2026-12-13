@@ -1,5 +1,5 @@
 package com.smartcafe.smartcafe.controller;
-import java.util.*;
+import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -31,5 +31,9 @@ public class OrderController {
     @PutMapping("/{orderId}/status")
     public Order updateOrderStatus(@PathVariable Integer orderId, @RequestParam String status){
         return orderService.updateOrderStatus(orderId, status);
+    }
+    @PostMapping("/{orderId}/pay")
+    public Order payOrder(@PathVariable Integer orderId, @RequestParam String method){
+        return orderService.payOrder(orderId, method);
     }
 }

@@ -55,7 +55,7 @@ public class OrderServiceImplTest {
         when(orderRepository.save(any(Order.class))).thenAnswer(inv->inv.getArgument(0));
         Order result=orderService.createOrder(1);
         assertEquals("PENDING", result.getStatus());
-        assertEquals(111.0, result.getTotal(), 0.001);
+        assertEquals(124.0, result.getTotal(), 0.001);
         assertNotNull(result.getCreatedAt());
         assertEquals(tableSession, result.getTableSession());
         ArgumentCaptor<OrderItem> captor=ArgumentCaptor.forClass(OrderItem.class);

@@ -1,4 +1,5 @@
 package com.smartcafe.smartcafe.controller;
+import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -13,6 +14,10 @@ import lombok.AllArgsConstructor;
 @RequestMapping ("/api/tables")
 public class TableController {
     private final TableService tableService;
+    @GetMapping
+    public List<CafeTable> getAllTables(){
+        return tableService.getAllTables();
+    }
     @GetMapping ("/{qrToken}")
     public CafeTable getByQrToken(@PathVariable  String qrToken){
         return tableService.getByQrToken(qrToken);
@@ -24,3 +29,4 @@ public class TableController {
 
     }
 }
+

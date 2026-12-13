@@ -82,7 +82,7 @@ public class SmartCafeFlowIntegrationTest {
         mockMvc.perform(post("/api/orders/create/"+table.getId()))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("PENDING"))
-            .andExpect(jsonPath("$.total").value(111.0));
+            .andExpect(jsonPath("$.total").value(124.0));
         mockMvc.perform(get("/api/cart/"+sessionId))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$", hasSize(0)));

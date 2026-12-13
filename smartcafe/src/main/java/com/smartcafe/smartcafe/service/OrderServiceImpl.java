@@ -1,25 +1,25 @@
 package com.smartcafe.smartcafe.service;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.List;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import com.smartcafe.smartcafe.model.CartItem;
 import com.smartcafe.smartcafe.model.Order;
 import com.smartcafe.smartcafe.model.OrderItem;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.smartcafe.smartcafe.model.TableSession;
+import com.smartcafe.smartcafe.repository.CartItemRepository;
 import com.smartcafe.smartcafe.repository.OrderItemRepository;
 import com.smartcafe.smartcafe.repository.OrderRepository;
 import com.smartcafe.smartcafe.repository.TableSessionRepository;
-import com.smartcafe.smartcafe.repository.CartItemRepository;
-import com.smartcafe.smartcafe.model.TableSession;
 import lombok.AllArgsConstructor;
 @Service
-@AllArgsConstructor  
+@AllArgsConstructor
 public class OrderServiceImpl implements OrderService{
-    private OrderRepository orderRepository;
-    private TableSessionRepository tableSessionRepository;
-    private OrderItemRepository orderItemRepository;
-    private CartItemRepository cartItemRepository;
-    @Override 
+    private final OrderRepository orderRepository;
+    private final TableSessionRepository tableSessionRepository;
+    private final OrderItemRepository orderItemRepository;
+    private final CartItemRepository cartItemRepository;
+    @Override
     @Transactional
     public Order createOrder(Integer tableId){
         TableSession tableSession=tableSessionRepository.findByCafeTableIdAndStatus(tableId, "ACTIVE").orElseThrow(()->new RuntimeException("session not found"));
@@ -27,10 +27,11 @@ public class OrderServiceImpl implements OrderService{
         if(cartItems.isEmpty()){
             throw new RuntimeException("cart is empty");
         }
-        double total=0;
+        double subtotal=0;
         for(CartItem cartItem:cartItems){
-            total+=cartItem.getQuantity()*cartItem.getMenuItem().getPrice();
+            subtotal+=cartItem.getQuantity()*cartItem.getMenuItem().getPrice();
         }
+        double total=subtotal+Math.round(subtotal*0.12);
         Order order=new Order();
         order.setTableSession(tableSession);
         order.setStatus("PENDING");
@@ -59,11 +60,18 @@ public class OrderServiceImpl implements OrderService{
     }
     @Override
     public Order updateOrderStatus(Integer orderId, String status){
-        if(!"PENDING".equals(status) && !"PREPARING".equals(status) && !"READY".equals(status)){
+        if(!"PENDING".equals(status) && !"PREPARING".equals(status) && !"READY".equals(status) && !"DELIVERED".equals(status)){
             throw new RuntimeException("invalid status");
         }
         Order order=orderRepository.findById(orderId).orElseThrow(()->new RuntimeException("order not found"));
         order.setStatus(status);
+        return orderRepository.save(order);
+    }
+    @Override
+    public Order payOrder(Integer orderId, String method){
+        Order order=orderRepository.findById(orderId).orElseThrow(()->new RuntimeException("order not found"));
+        order.setPaymentStatus("PAID");
+        order.setPaymentMethod(method);
         return orderRepository.save(order);
     }
 }
