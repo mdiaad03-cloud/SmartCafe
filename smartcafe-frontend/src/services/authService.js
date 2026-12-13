@@ -7,8 +7,9 @@ const EMAIL_KEY = "smartcafe_email";
 // Reads the "exp" claim of a JWT. Returns true when it already passed.
 function isTokenExpired(token) {
   try {
-    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    const { exp } = JSON.parse(atob(payload));
+    const base64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+    const { exp } = JSON.parse(atob(padded));
     return typeof exp === "number" && exp * 1000 <= Date.now();
   } catch {
     return true;

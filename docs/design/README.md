@@ -1,6 +1,6 @@
 # SmartCafe UI/UX design notes
 
-> **Figma link:** _add the team Figma link here if one exists._
+> **Figma link:** [SmartCafe — Complete UI Design & Screens (Figma)](https://www.figma.com/design/pEhsDcM5fHys0hvNjjAW2z)
 > These notes describe the design that is implemented in `smartcafe-frontend`.
 
 ## Design tokens (from `src/index.css`)

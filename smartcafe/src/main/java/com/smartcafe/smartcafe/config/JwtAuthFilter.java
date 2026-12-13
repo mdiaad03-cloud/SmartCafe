@@ -27,9 +27,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             if(Jwtservice.isTokenValied(token)){
                 String email=Jwtservice.extractEmail(token);
                 String role=Jwtservice.extractRole(token);
-                SimpleGrantedAuthority authority=new SimpleGrantedAuthority("ROLE_"+role);
-                UsernamePasswordAuthenticationToken auth=new UsernamePasswordAuthenticationToken(email,null,List.of(authority));
-                SecurityContextHolder.getContext().setAuthentication(auth);
+                if(email!=null&&role!=null){
+                    SimpleGrantedAuthority authority=new SimpleGrantedAuthority("ROLE_"+role);
+                    UsernamePasswordAuthenticationToken auth=new UsernamePasswordAuthenticationToken(email,null,List.of(authority));
+                    SecurityContextHolder.getContext().setAuthentication(auth);
+                }
             }
         }
         chain.doFilter(request,response);

@@ -402,4 +402,51 @@ describe("AdminRoute", () => {
     renderAdminRoutes("/dashboard");
     expect(screen.getByText("Secret dashboard")).toBeInTheDocument();
   });
+
+  it("TC-38 shows booking phone only when present and accepts unpadded JWT payloads", () => {
+    const future = Math.floor(Date.now() / 1000) + 3600;
+    const rawPayload = btoa(JSON.stringify({ sub: "a@b.co", role: "ADMIN", exp: future })).replace(/=+$/, "");
+    localStorage.setItem("smartcafe_token", `header.${rawPayload}.sig`);
+    localStorage.setItem("smartcafe_role", "ADMIN");
+    renderAdminRoutes("/dashboard");
+    expect(screen.getByText("Secret dashboard")).toBeInTheDocument();
+
+    render(
+      <BookingList
+        bookings={[
+          { id: 10, customerName: "Mona", phone: "01012345678", bookingDate: "2030-01-01", startTime: "18:00", endTime: "19:30", partySize: 2, status: "CONFIRMED" },
+          { id: 11, customerName: "Ali", phone: null, bookingDate: "2030-01-02", startTime: "18:00", endTime: "19:30", partySize: 2, status: "CONFIRMED" },
+        ]}
+      />
+    );
+    expect(screen.getByText(/01012345678/)).toBeInTheDocument();
+    expect(screen.queryByText(/null/)).not.toBeInTheDocument();
+  });
+
+  it("TC-39 requires manual table selection and disables tables too small for party size", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(true);
+    const tables = [
+      { id: 1, number: 1, seats: 2 },
+      { id: 2, number: 2, seats: 4 },
+    ];
+    render(<BookingForm tables={tables} onSubmit={onSubmit} />);
+
+    fireEvent.change(screen.getByLabelText(/your name/i), { target: { value: "Mona Ali" } });
+    fireEvent.change(screen.getByLabelText(/phone number/i), { target: { value: "01012345678" } });
+    fireEvent.change(screen.getByLabelText(/^date/i), { target: { value: "2099-01-01" } });
+    fireEvent.change(screen.getByLabelText(/start time/i), { target: { value: "18:00" } });
+    fireEvent.change(screen.getByLabelText(/party size/i), { target: { value: "3" } });
+
+    fireEvent.click(screen.getByRole("button", { name: /book table/i }));
+    expect(await screen.findByText(/please select a table/i)).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    const smallOption = screen.getByRole("option", { name: /table 1/i });
+    expect(smallOption).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText(/select table/i), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: /book table/i }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ tableId: "2" });
+  });
 });

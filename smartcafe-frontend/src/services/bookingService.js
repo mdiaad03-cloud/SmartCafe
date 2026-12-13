@@ -1,4 +1,5 @@
 import api from "./api";
+import { isAdmin } from "./authService";
 import { isBackendUnavailable } from "../utils/backend";
 
 const STORAGE_KEY = "smartcafe_bookings";
@@ -83,9 +84,13 @@ export function validateBooking(values, now = new Date()) {
   return errors;
 }
 
-// Lists bookings. Falls back to this browser's saved bookings when the
-// backend has no /api/bookings endpoint yet.
+// Lists bookings: admins fetch all bookings from the backend; guests see
+// only bookings saved on their own browser.
 export async function getBookings(signal) {
+  if (!isAdmin()) {
+    return readLocal();
+  }
+
   try {
     const response = await api.get("/api/bookings", { signal });
     return response.data;
@@ -111,6 +116,8 @@ export async function createBooking(values, signal) {
 
   try {
     const response = await api.post("/api/bookings", payload, { signal });
+    const saved = { ...payload, ...response.data };
+    writeLocal([...readLocal().filter((b) => String(b.id) !== String(saved.id)), saved]);
     return response.data;
   } catch (err) {
     if (!isBackendUnavailable(err)) {
@@ -134,11 +141,17 @@ export async function cancelBooking(bookingId, signal) {
     return cancelLocal();
   }
 
+  const stored = readLocal().find((b) => String(b.id) === String(bookingId));
+  const cancelToken = stored && stored.cancelToken ? stored.cancelToken : undefined;
+
   try {
     const response = await api.put(`/api/bookings/${bookingId}/status`, null, {
-      params: { status: "CANCELLED" },
+      params: cancelToken ? { status: "CANCELLED", cancelToken } : { status: "CANCELLED" },
       signal,
     });
+    if (stored) {
+      cancelLocal();
+    }
     return response.data;
   } catch (err) {
     if (isBackendUnavailable(err)) {

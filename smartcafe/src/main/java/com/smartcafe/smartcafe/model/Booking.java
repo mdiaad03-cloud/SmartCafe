@@ -18,6 +18,8 @@ public class Booking {
     private LocalTime endTime;
     private  int partySize;
     private String status;
+    @Transient
+    private String cancelToken;
     @ManyToOne
     @JoinColumn (name="table_id")
     private CafeTable cafeTable;

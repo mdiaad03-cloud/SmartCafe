@@ -28,6 +28,7 @@ function BookingList({ bookings = [], onCancel }) {
                 </p>
                 <p className="text-xs text-muted">
                   {booking.partySize} {booking.partySize === 1 ? "guest" : "guests"} · {table}
+                  {booking.phone ? ` · ${booking.phone}` : ""}
                 </p>
               </div>
 
