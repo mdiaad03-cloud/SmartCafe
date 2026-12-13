@@ -1,18 +1,24 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import DashboardOrders from "../components/DashboardOrders/DashboardOrders";
 import DashboardTables from "../components/DashboardTables/DashboardTables";
+import BookingList from "../components/BookingList/BookingList";
 import { getOrders, updateOrderStatus } from "../services/orderService";
 import { endSession, getTables } from "../services/tableService";
+import { cancelBooking, getBookings } from "../services/bookingService";
+import { logout } from "../services/authService";
 
 const POLL_MS = 5000;
 
 function DashboardPage() {
+  const navigate = useNavigate();
   const [tab, setTab] = useState("orders");
   const [orders, setOrders] = useState([]);
   const [tables, setTables] = useState([]);
+  const [bookings, setBookings] = useState([]);
   const [ordersError, setOrdersError] = useState("");
   const [tablesError, setTablesError] = useState("");
+  const [bookingsError, setBookingsError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busyOrderId, setBusyOrderId] = useState(null);
   const [busyTableId, setBusyTableId] = useState(null);
@@ -41,22 +47,35 @@ function DashboardPage() {
     }
   }, []);
 
+  const loadBookings = useCallback(async (signal) => {
+    try {
+      setBookings(await getBookings(signal));
+      setBookingsError("");
+    } catch {
+      if (!(signal && signal.aborted)) {
+        setBookingsError("Could not load bookings.");
+      }
+    }
+  }, []);
+
   useEffect(() => {
     const controller = new AbortController();
 
     loadOrders(controller.signal);
     loadTables(controller.signal);
+    loadBookings(controller.signal);
 
     const interval = setInterval(() => {
       loadOrders(controller.signal);
       loadTables(controller.signal);
+      loadBookings(controller.signal);
     }, POLL_MS);
 
     return () => {
       controller.abort();
       clearInterval(interval);
     };
-  }, [loadOrders, loadTables]);
+  }, [loadOrders, loadTables, loadBookings]);
 
   async function handleStatusChange(orderId, status) {
     setBusyOrderId(orderId);
@@ -86,6 +105,23 @@ function DashboardPage() {
     }
   }
 
+  async function handleCancelBooking(bookingId) {
+    try {
+      const updated = await cancelBooking(bookingId);
+      setBookings((prev) =>
+        prev.map((b) => (String(b.id) === String(bookingId) ? { ...b, ...(updated || {}), status: "CANCELLED" } : b))
+      );
+      setBookingsError("");
+    } catch {
+      setBookingsError("Could not cancel that booking.");
+    }
+  }
+
+  function handleLogout() {
+    logout();
+    navigate("/admin/login", { replace: true });
+  }
+
   const count = (status) => orders.filter((o) => o.status === status).length;
 
   const tabClass = (name) =>
@@ -98,9 +134,18 @@ function DashboardPage() {
           <h1 className="font-display text-2xl font-extrabold text-ink">Barista dashboard</h1>
           <p className="text-xs text-muted">Refreshes every {POLL_MS / 1000} seconds</p>
         </div>
-        <Link to="/dashboard/qr" className="inline-flex items-center min-h-[44px] text-sm font-semibold text-coral underline">
-          Table QR codes →
-        </Link>
+        <div className="flex items-center gap-4">
+          <Link to="/dashboard/qr" className="inline-flex items-center min-h-[44px] text-sm font-semibold text-coral underline">
+            Table QR codes →
+          </Link>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="inline-flex items-center min-h-[44px] rounded-full border border-line bg-white text-ink text-xs font-semibold px-4 cursor-pointer transition hover:border-ink"
+          >
+            Log out
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-3 gap-3 mb-6">
@@ -124,6 +169,9 @@ function DashboardPage() {
         </button>
         <button type="button" role="tab" aria-selected={tab === "tables"} onClick={() => setTab("tables")} className={tabClass("tables")}>
           Tables
+        </button>
+        <button type="button" role="tab" aria-selected={tab === "bookings"} onClick={() => setTab("bookings")} className={tabClass("bookings")}>
+          Bookings
         </button>
       </div>
 
@@ -150,6 +198,17 @@ function DashboardPage() {
             </p>
           )}
           <DashboardTables tables={tables} orders={orders} onEndSession={handleEndSession} busyTableId={busyTableId} />
+        </>
+      )}
+
+      {tab === "bookings" && (
+        <>
+          {bookingsError && (
+            <p role="alert" className="mb-3 text-xs text-coral">
+              {bookingsError}
+            </p>
+          )}
+          <BookingList bookings={bookings} onCancel={handleCancelBooking} />
         </>
       )}
     </div>

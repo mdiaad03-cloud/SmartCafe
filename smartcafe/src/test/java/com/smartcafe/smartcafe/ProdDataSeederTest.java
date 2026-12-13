@@ -14,6 +14,7 @@ import com.smartcafe.smartcafe.repository.MenuItemRepository;
     "SPRING_DATASOURCE_URL=jdbc:h2:mem:prodseeddb;DB_CLOSE_DELAY=-1",
     "SPRING_DATASOURCE_USERNAME=sa",
     "SPRING_DATASOURCE_PASSWORD=",
+    "APP_JWT_SECRET=prod-seed-test-jwt-secret-key-min-32-chars!",
     "spring.datasource.driver-class-name=org.h2.Driver",
     "spring.jpa.hibernate.ddl-auto=create-drop"
 })

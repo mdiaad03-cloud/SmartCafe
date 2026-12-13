@@ -52,6 +52,9 @@ function BookingForm({ tables = [], onSubmit, submitting = false }) {
     const endTime = addMinutes(values.startTime, values.duration);
     const payload = { ...values, endTime };
     const found = validateBooking(payload);
+    if (tables.length > 0 && !values.tableId) {
+      found.tableId = "Please select a table.";
+    }
 
     setErrors(found);
 
@@ -101,14 +104,17 @@ function BookingForm({ tables = [], onSubmit, submitting = false }) {
       </div>
 
       {tables.length > 0 && (
-        <Field id="booking-table" label="Preferred table (optional)">
+        <Field id="booking-table" label="Select table" error={errors.tableId}>
           <select id="booking-table" className={inputClass} value={values.tableId} onChange={update("tableId")}>
-            <option value="">Any table</option>
-            {tables.map((t) => (
-              <option key={t.id} value={t.id}>
-                Table {t.number} · {t.seats} seats
-              </option>
-            ))}
+            <option value="">Choose a table...</option>
+            {tables.map((t) => {
+              const tooSmall = t.seats < Number(values.partySize);
+              return (
+                <option key={t.id} value={t.id} disabled={tooSmall}>
+                  Table {t.number} · {t.seats} seats{tooSmall ? " (too small)" : ""}
+                </option>
+              );
+            })}
           </select>
         </Field>
       )}

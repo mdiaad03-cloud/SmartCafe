@@ -10,10 +10,12 @@
 [![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vite.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-v4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![SQL Server](https://img.shields.io/badge/SQL%20Server-Database-CC2927?style=for-the-badge&logo=microsoftsqlserver&logoColor=white)](https://www.microsoft.com/en-us/sql-server)
-[![Vitest](https://img.shields.io/badge/Vitest-10%2F10%20Passing-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)](https://vitest.dev/)
-[![JUnit 5](https://img.shields.io/badge/Maven%20Tests-25%2F25%20Passing-25A162?style=for-the-badge&logo=junit5&logoColor=white)](https://junit.org/junit5/)
+[![Vitest](https://img.shields.io/badge/Vitest-39%2F39%20Passing-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)](https://vitest.dev/)
+[![JUnit 5](https://img.shields.io/badge/Maven%20Tests-26%2F26%20Passing-25A162?style=for-the-badge&logo=junit5&logoColor=white)](https://junit.org/junit5/)
 
-**A full-stack cafe ordering & operations platform where guests scan a physical table QR code, order together in a real-time shared table cart, pay digitally, and track kitchen prep — paired with a full-width Barista Dashboard, Table Reservations, and printable QR generator.**
+**A full-stack cafe ordering & operations platform where guests scan a physical table QR code, order together in a real-time shared table cart, pay digitally, and track kitchen prep — paired with a JWT-protected Barista Dashboard, Table Reservations, and printable QR generator.**
+
+**Live Storefront:** https://smartcafe-web.onrender.com • **Live API:** https://smartcafe-api.onrender.com • **Figma Design:** [UI Design & Screens](https://www.figma.com/design/pEhsDcM5fHys0hvNjjAW2z)
 
 [Architecture](#-system-architecture) •
 [Live Showcase](#-project-showcase) •
@@ -223,23 +225,29 @@ erDiagram
 
 Base URL: `http://localhost:8080`
 
+### Admin Authentication (JWT)
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `POST` | `/api/auth/login` | Admin sign-in (`{ "email", "password" }`) returning JWT token + role |
+| `GET` | `/api/auth/me` | Return authenticated admin email & role (requires `Bearer <token>`) |
+
 ### Menu & Categories
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
 | `GET` | `/api/category/getAllCategories` | Retrieve all menu categories |
-| `POST` | `/api/category/addCategory` | Create a new menu category (`{ "name": "..." }`) |
+| `POST` | `/api/category/addCategory` | Create a new menu category (`ROLE_ADMIN`) |
 | `GET` | `/api/item/getAllCategories` | Retrieve all menu items with category metadata |
 | `GET` | `/api/item/category/{categoryid}` | Filter menu items by category ID |
-| `POST` | `/api/item/addnewItem` | Create a new menu item |
+| `POST` | `/api/item/addnewItem` | Create a new menu item (`ROLE_ADMIN`) |
 
 ### Tables & Live Sessions
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
 | `GET` | `/api/tables` | List all cafe tables and statuses |
 | `GET` | `/api/tables/{qrToken}` | Resolve table by UUID QR token (`404` JSON if invalid) |
-| `POST` | `/api/tables/addTable` | Add a new table (auto-generates UUID `qrToken`) |
+| `POST` | `/api/tables/addTable` | Add a new table (`ROLE_ADMIN`, auto-generates UUID `qrToken`) |
 | `POST` | `/api/session/start/{tableId}` | Start or reuse an `ACTIVE` session for a table |
-| `PUT` | `/api/session/end/{tableId}` | End the active session and free the table |
+| `PUT` | `/api/session/end/{tableId}` | End the active session and free the table (`ROLE_ADMIN`) |
 | `GET` | `/api/session/active/{tableId}` | Get currently active session for a table |
 
 ### Shared Cart, Orders & Payments
@@ -251,16 +259,18 @@ Base URL: `http://localhost:8080`
 | `POST` | `/api/orders/create/{tableId}` | Convert active cart to order (`total = subtotal + 12% service`) |
 | `GET` | `/api/orders` | List all orders for the barista dashboard |
 | `GET` | `/api/orders/{orderId}/items` | Fetch line items for a specific order |
-| `PUT` | `/api/orders/{orderId}/status` | Update status (`?status=PENDING\|PREPARING\|READY\|DELIVERED`) |
+| `PUT` | `/api/orders/{orderId}/status` | Update status (`ROLE_ADMIN`, `?status=PENDING\|PREPARING\|READY\|DELIVERED`) |
 | `POST` | `/api/orders/{orderId}/pay` | Mark order paid (`?method=InstaPay\|Vodafone Cash\|Card\|Apple Pay`) |
 
 ### Table Bookings
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/api/bookings` | List all bookings |
+| `GET` | `/api/bookings` | List all bookings with phone numbers (`ROLE_ADMIN` only) |
 | `GET` | `/api/bookings/available-tables` | Find free tables (`?date=&startTime=&endTime=&partySize=`) |
-| `POST` | `/api/bookings/create/{tableId}` | Create a confirmed table reservation |
-| `PUT` | `/api/bookings/{id}/cancel` | Cancel an existing booking |
+| `POST` | `/api/bookings` | Create a confirmed reservation (requires manual `cafeTable.id`; returns per-booking `cancelToken`) |
+| `POST` | `/api/bookings/create/{tableId}` | Create a confirmed table reservation for an explicit table (returns `cancelToken`) |
+| `PUT` | `/api/bookings/{id}/status` | Cancel booking (`?status=CANCELLED`, requires `ROLE_ADMIN` or `cancelToken`) |
+| `PUT` | `/api/bookings/{id}/cancel` | Cancel an existing booking (requires `ROLE_ADMIN` or `cancelToken`) |
 
 ---
 
@@ -282,11 +292,18 @@ Base URL: `http://localhost:8080`
 ```text
 smartcafe/
 ├── render.yaml                            # Render Blueprint (PostgreSQL + Docker API)
-├── docs/                                  # Showcase screenshots used in README
+├── docs/                                  # DEPI documentation, deliverables & showcase assets
+│   ├── Project-Documentation.pdf
+│   ├── presentation.pptx
+│   ├── presentation.pdf
+│   ├── infographic.png
+│   ├── technical-documentation.pdf
+│   ├── user-manual.pdf
 │   ├── barista-dashboard.png
 │   ├── menu-storefront.png
-│   └── qr-codes.png
-├── qr-codes/                              # Exported printable PNG QR codes per table
+│   ├── qr-codes.png
+│   ├── design/README.md                   # UI/UX notes & Figma link
+│   └── diagrams/                          # 12 architecture, UML, DFD & Gantt diagrams
 ├── smartcafe/                             # Spring Boot 4.2.0 Backend (Java 17)
 │   ├── Dockerfile                         # Multi-stage JDK 17 build → non-root JRE 17 image
 │   ├── .dockerignore
@@ -294,15 +311,15 @@ smartcafe/
 │   └── src/
 │       ├── main/
 │       │   ├── java/com/smartcafe/smartcafe/
-│       │   │   ├── config/                # CorsConfig, GlobalExceptionHandler & ProdDataSeeder
-│       │   │   ├── controller/            # 7 REST Controllers
-│       │   │   ├── model/                 # 8 JPA Entities
+│       │   │   ├── config/                # CorsConfig, SecurityConfig, JwtAuthFilter, AdminSeeder, GlobalExceptionHandler, ProdDataSeeder
+│       │   │   ├── controller/            # 8 REST Controllers (incl. AuthController)
+│       │   │   ├── model/                 # 9 JPA Entities & Role enum
 │       │   │   ├── repository/            # Spring Data JPA Repositories
-│       │   │   └── service/               # Interfaces & ServiceImpl business logic
+│       │   │   └── service/               # Interfaces & ServiceImpl business logic (incl. JwtService)
 │       │   └── resources/
 │       │       ├── application.properties.example
 │       │       └── application-prod.properties
-│       └── test/                          # 25 JUnit 5 unit & H2 MockMvc integration tests
+│       └── test/                          # 26 JUnit 5 unit & H2 MockMvc integration tests
 └── smartcafe-frontend/                    # React 19 + Vite 8 + Tailwind v4 Frontend
     ├── .env.example
     ├── .vercelignore
@@ -368,20 +385,34 @@ npm run dev -- --host 0.0.0.0 --port 5173
 | `/booking` | Table availability finder & reservations |
 | `/dashboard` | Barista order queue, active tables & bookings |
 | `/dashboard/qr` | Printable & downloadable table QR codes |
+| `/admin/login` | Admin sign-in (required for `/dashboard` and `/dashboard/qr`) |
 
-### 5. Cloud Deployment (`prod` Profile + Docker + Vercel)
+### Admin Login
+The barista dashboard and admin actions (adding categories, menu items and tables, changing order status, ending table sessions) need an admin JWT. Customer pages stay public.
+1. Set the admin password (and, in production, the JWT secret) as environment variables before starting the backend:
+   ```powershell
+   $env:ADMIN_PASSWORD = "<choose-a-strong-password>"
+   $env:APP_JWT_SECRET = "<random-string-of-32+-characters>"   # required with the prod profile
+   .\mvnw.cmd spring-boot:run
+   ```
+   On first start `AdminSeeder` creates `admin@smartcafe.com` (override with `ADMIN_EMAIL`). If `ADMIN_PASSWORD` is empty, no admin is created. On Render, `APP_JWT_SECRET` is generated automatically and `ADMIN_PASSWORD` is set in the dashboard.
+2. Open `/admin/login`, sign in, and you are sent to `/dashboard`. Tokens last 24 hours (`APP_JWT_EXPIRATION_MS`); use **Log out** on the dashboard to end the session.
+
+### 5. Cloud Deployment (`prod` Profile + Render)
+- **Live Production URLs (Render):**
+  - Storefront & Dashboard (Render Static Site): https://smartcafe-web.onrender.com
+  - REST API (Render Docker Web Service): https://smartcafe-api.onrender.com
 - **Backend (`smartcafe/Dockerfile` & `render.yaml`)**:
-  - Uses Spring Boot `prod` profile (`application-prod.properties`) with PostgreSQL JDBC (`PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`, or `SPRING_DATASOURCE_URL`), respects `$PORT`, enables wildcard HTTPS CORS for Vercel/Netlify/Render/Railway via `APP_CORS_ALLOWED_ORIGINS`, and auto-seeds all 7 categories, 21 items, and 4 tables (`ProdDataSeeder`) when deployed on an empty PostgreSQL database.
-  - Deploy 1-click on **Render** using the root `render.yaml` Blueprint (`smartcafe-db` PostgreSQL + `smartcafe-api` Docker web service), or on **Railway** pointing root directory to `smartcafe`.
-- **Frontend (`smartcafe-frontend/vercel.json`)**:
-  - Includes SPA fallback rewrites for `/table/:qrToken`, `/dashboard`, `/dashboard/qr`, `/booking`, and `/order/:orderId`.
-  - Set `VITE_API_BASE_URL` to your deployed HTTPS backend URL during build/deployment (`QrCodesPage` falls back automatically to `window.location.origin`).
+  - Uses Spring Boot `prod` profile (`application-prod.properties`) with PostgreSQL JDBC (`PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`, or `SPRING_DATASOURCE_URL`), respects `$PORT`, enables wildcard HTTPS CORS for Render/Vercel/Netlify/Railway via `APP_CORS_ALLOWED_ORIGINS`, requires `APP_JWT_SECRET` (32+ chars) and `ADMIN_PASSWORD`, and auto-seeds all 7 categories, 21 items, and 4 tables (`ProdDataSeeder`) on an empty PostgreSQL database.
+  - Deploy 1-click on **Render** using the root `render.yaml` Blueprint (`smartcafe-db` PostgreSQL + `smartcafe-api` Docker web service).
+- **Frontend (`smartcafe-frontend/` on Render Static Site / Vercel SPA)**:
+  - Set `VITE_API_BASE_URL=https://smartcafe-api.onrender.com` during build/deployment (`QrCodesPage` falls back automatically to `window.location.origin`; `vercel.json` is also kept for optional Vercel SPA rewrites).
 
 ---
 
 ## 🧪 Testing & Verification
 
-### Backend — `25 / 25` Passing (Maven Surefire + H2)
+### Backend — `26 / 26` Passing (Maven Surefire + H2)
 ```powershell
 cd smartcafe
 .\mvnw.cmd test
@@ -395,14 +426,14 @@ cd smartcafe
 | `BookingServiceImplTest` | Booking creation, cancel, slot & party size availability | 5 / 5 |
 | `SmartCafeFlowIntegrationTest` | Full E2E flow via H2 (`session → cart → order → clear`) | 1 / 1 |
 | `OrderEndpointsIntegrationTest` | Orders & status update endpoints via MockMvc | 1 / 1 |
-| `BookingAndPaymentIntegrationTest` | Tables, bookings, mock payment & bad QR 4xx handling | 1 / 1 |
+| `BookingAndPaymentIntegrationTest` | Tables, bookings (incl. phone masking & status cancel), mock payment & bad QR 4xx | 2 / 2 |
 | `ProdDataSeederTest` | `prod` profile automatic seeding (7 categories, 21 items, 4 tables) | 1 / 1 |
-| `SmartcafeApplicationTests` | Spring context load check | 1 / 1 |
+| `SmartcafeApplicationTests` | Spring context load check (H2) | 1 / 1 |
 
-### Frontend — `10 / 10` Passing (Vitest), Build & Lint Clean
+### Frontend — `39 / 39` Passing (Vitest), Build & Lint Clean
 ```powershell
 cd smartcafe-frontend
-npm test       # 10 / 10 tests pass (Vitest + React Testing Library + jsQR roundtrip)
+npm test       # 39 / 39 tests pass (Vitest + React Testing Library + jsQR + Admin JWT + Booking)
 npm run build  # Vite production bundle passes
 npm run lint   # oxlint passes with 0 errors
 ```

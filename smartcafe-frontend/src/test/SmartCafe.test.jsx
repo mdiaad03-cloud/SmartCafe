@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Routes, Route } from "react-router-dom";
 
 import api from "../services/api";
 import { payOrder } from "../services/orderService";
@@ -17,6 +17,8 @@ import QrScannerModal from "../components/QrScannerModal/QrScannerModal";
 import DashboardOrders from "../components/DashboardOrders/DashboardOrders";
 import DashboardTables from "../components/DashboardTables/DashboardTables";
 import NotFoundPage from "../pages/NotFoundPage";
+import AdminLoginPage from "../pages/AdminLoginPage";
+import AdminRoute from "../components/AdminRoute/AdminRoute";
 
 vi.mock("../services/api", () => ({
   default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
@@ -316,5 +318,135 @@ describe("NotFoundPage", () => {
     );
     expect(screen.getByRole("heading", { name: /page not found/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /back to menu/i })).toHaveAttribute("href", "/");
+  });
+});
+
+// A JWT-shaped token whose payload only needs a future "exp" for the client check.
+function fakeToken(expSeconds) {
+  const payload = btoa(JSON.stringify({ sub: "admin@smartcafe.com", role: "ADMIN", exp: expSeconds }));
+  return `header.${payload}.signature`;
+}
+
+function renderAdminRoutes(start) {
+  return render(
+    <MemoryRouter initialEntries={[start]}>
+      <Routes>
+        <Route path="/admin/login" element={<AdminLoginPage />} />
+        <Route
+          path="/dashboard"
+          element={
+            <AdminRoute>
+              <p>Secret dashboard</p>
+            </AdminRoute>
+          }
+        />
+      </Routes>
+    </MemoryRouter>
+  );
+}
+
+describe("Admin login", () => {
+  it("TC-32 renders the login form with labelled fields", () => {
+    renderAdminRoutes("/admin/login");
+    expect(screen.getByRole("heading", { name: /admin login/i })).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toBeInTheDocument();
+    expect(screen.getByLabelText("Password")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /sign in/i })).toBeInTheDocument();
+  });
+
+  it("TC-33 shows an error and saves nothing when the login fails", async () => {
+    api.post.mockRejectedValueOnce(Object.assign(new Error("401"), { response: { status: 401 } }));
+    renderAdminRoutes("/admin/login");
+
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "admin@smartcafe.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "wrong" } });
+    fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/invalid email or password/i);
+    expect(api.post).toHaveBeenCalledWith("/api/auth/login", { email: "admin@smartcafe.com", password: "wrong" });
+    expect(localStorage.getItem("smartcafe_token")).toBeNull();
+  });
+
+  it("TC-34 saves the token and opens the dashboard on success", async () => {
+    const token = fakeToken(Math.floor(Date.now() / 1000) + 3600);
+    api.post.mockResolvedValueOnce({ data: { token, email: "admin@smartcafe.com", name: "Admin", role: "ADMIN" } });
+    renderAdminRoutes("/admin/login");
+
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "admin@smartcafe.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "right" } });
+    fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
+
+    expect(await screen.findByText("Secret dashboard")).toBeInTheDocument();
+    expect(localStorage.getItem("smartcafe_token")).toBe(token);
+    expect(localStorage.getItem("smartcafe_role")).toBe("ADMIN");
+  });
+});
+
+describe("AdminRoute", () => {
+  it("TC-35 redirects to the login page when there is no token", () => {
+    renderAdminRoutes("/dashboard");
+    expect(screen.queryByText("Secret dashboard")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /admin login/i })).toBeInTheDocument();
+  });
+
+  it("TC-36 redirects when the saved token has expired", () => {
+    localStorage.setItem("smartcafe_token", fakeToken(Math.floor(Date.now() / 1000) - 60));
+    localStorage.setItem("smartcafe_role", "ADMIN");
+    renderAdminRoutes("/dashboard");
+    expect(screen.getByRole("heading", { name: /admin login/i })).toBeInTheDocument();
+  });
+
+  it("TC-37 shows the page to a logged-in admin", () => {
+    localStorage.setItem("smartcafe_token", fakeToken(Math.floor(Date.now() / 1000) + 3600));
+    localStorage.setItem("smartcafe_role", "ADMIN");
+    renderAdminRoutes("/dashboard");
+    expect(screen.getByText("Secret dashboard")).toBeInTheDocument();
+  });
+
+  it("TC-38 shows booking phone only when present and accepts unpadded JWT payloads", () => {
+    const future = Math.floor(Date.now() / 1000) + 3600;
+    const rawPayload = btoa(JSON.stringify({ sub: "a@b.co", role: "ADMIN", exp: future })).replace(/=+$/, "");
+    localStorage.setItem("smartcafe_token", `header.${rawPayload}.sig`);
+    localStorage.setItem("smartcafe_role", "ADMIN");
+    renderAdminRoutes("/dashboard");
+    expect(screen.getByText("Secret dashboard")).toBeInTheDocument();
+
+    render(
+      <BookingList
+        bookings={[
+          { id: 10, customerName: "Mona", phone: "01012345678", bookingDate: "2030-01-01", startTime: "18:00", endTime: "19:30", partySize: 2, status: "CONFIRMED" },
+          { id: 11, customerName: "Ali", phone: null, bookingDate: "2030-01-02", startTime: "18:00", endTime: "19:30", partySize: 2, status: "CONFIRMED" },
+        ]}
+      />
+    );
+    expect(screen.getByText(/01012345678/)).toBeInTheDocument();
+    expect(screen.queryByText(/null/)).not.toBeInTheDocument();
+  });
+
+  it("TC-39 requires manual table selection and disables tables too small for party size", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(true);
+    const tables = [
+      { id: 1, number: 1, seats: 2 },
+      { id: 2, number: 2, seats: 4 },
+    ];
+    render(<BookingForm tables={tables} onSubmit={onSubmit} />);
+
+    fireEvent.change(screen.getByLabelText(/your name/i), { target: { value: "Mona Ali" } });
+    fireEvent.change(screen.getByLabelText(/phone number/i), { target: { value: "01012345678" } });
+    fireEvent.change(screen.getByLabelText(/^date/i), { target: { value: "2099-01-01" } });
+    fireEvent.change(screen.getByLabelText(/start time/i), { target: { value: "18:00" } });
+    fireEvent.change(screen.getByLabelText(/party size/i), { target: { value: "3" } });
+
+    fireEvent.click(screen.getByRole("button", { name: /book table/i }));
+    expect(await screen.findByText(/please select a table/i)).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    const smallOption = screen.getByRole("option", { name: /table 1/i });
+    expect(smallOption).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText(/select table/i), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: /book table/i }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ tableId: "2" });
   });
 });
