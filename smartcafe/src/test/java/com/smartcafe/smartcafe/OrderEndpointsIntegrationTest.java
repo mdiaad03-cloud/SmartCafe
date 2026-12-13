@@ -65,6 +65,7 @@ public class OrderEndpointsIntegrationTest {
         String orderResponse=mockMvc.perform(post("/api/orders/create/"+table.getId()))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("PENDING"))
+            .andExpect(jsonPath("$.createdAt", endsWith("Z")))
             .andReturn().getResponse().getContentAsString();
         String orderId=orderResponse.replaceAll(".*\"id\":(\\d+).*", "$1");
         mockMvc.perform(get("/api/orders"))

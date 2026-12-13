@@ -14,7 +14,7 @@ import PaymentMock from "../components/PaymentMock/PaymentMock";
 import BookingForm from "../components/BookingForm/BookingForm";
 import BookingList from "../components/BookingList/BookingList";
 import QrScannerModal from "../components/QrScannerModal/QrScannerModal";
-import DashboardOrders from "../components/DashboardOrders/DashboardOrders";
+import DashboardOrders, { formatTime, parseOrderDate } from "../components/DashboardOrders/DashboardOrders";
 import DashboardTables from "../components/DashboardTables/DashboardTables";
 import NotFoundPage from "../pages/NotFoundPage";
 import AdminLoginPage from "../pages/AdminLoginPage";
@@ -306,6 +306,13 @@ describe("Dashboard", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /end session/i }));
     expect(onEndSession).toHaveBeenCalledWith(2);
+  });
+
+  it("parses naive UTC timestamps and Z-suffixed timestamps as UTC", () => {
+    expect(parseOrderDate("2026-12-13T17:32:19.426366").toISOString()).toBe("2026-12-13T17:32:19.426Z");
+    expect(parseOrderDate("2026-12-13T17:32:19.426Z").toISOString()).toBe("2026-12-13T17:32:19.426Z");
+    expect(formatTime("")).toBe("");
+    expect(formatTime(null)).toBe("");
   });
 });
 

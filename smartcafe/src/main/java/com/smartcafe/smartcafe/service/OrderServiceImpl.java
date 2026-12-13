@@ -1,5 +1,6 @@
 package com.smartcafe.smartcafe.service;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,7 +36,7 @@ public class OrderServiceImpl implements OrderService{
         Order order=new Order();
         order.setTableSession(tableSession);
         order.setStatus("PENDING");
-        order.setCreatedAt(LocalDateTime.now());
+        order.setCreatedAt(LocalDateTime.now(ZoneOffset.UTC));
         order.setTotal(total);
         Order savedOrder=orderRepository.save(order);
         for(CartItem cartItem:cartItems){

@@ -24,12 +24,27 @@ function sortOrders(orders) {
       return aDone - bDone;
     }
 
+    const diff = parseOrderDate(a.createdAt).getTime() - parseOrderDate(b.createdAt).getTime();
+    if (!Number.isNaN(diff)) {
+      return diff;
+    }
+
     return String(a.createdAt).localeCompare(String(b.createdAt));
   });
 }
 
-function formatTime(value) {
-  const date = new Date(value);
+export function parseOrderDate(value) {
+  if (!value) {
+    return new Date(NaN);
+  }
+
+  const trimmed = String(value).trim().replace(/(\.\d{3})\d+/, "$1");
+  const normalized = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed) ? trimmed : `${trimmed}Z`;
+  return new Date(normalized);
+}
+
+export function formatTime(value) {
+  const date = parseOrderDate(value);
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 

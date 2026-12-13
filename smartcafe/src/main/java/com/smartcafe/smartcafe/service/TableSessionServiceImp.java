@@ -1,5 +1,6 @@
 package com.smartcafe.smartcafe.service;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import org.springframework.stereotype.Service;
 import com.smartcafe.smartcafe.model.CafeTable;
 import com.smartcafe.smartcafe.model.TableSession;
@@ -20,7 +21,7 @@ public class TableSessionServiceImp implements TableSessionService{
         return old;
        }
         tableSession.setCafeTable(cafeTable);
-        tableSession.setCreatedAt(LocalDateTime.now());
+        tableSession.setCreatedAt(LocalDateTime.now(ZoneOffset.UTC));
         tableSession.setStatus("ACTIVE");
         cafeTable.setStatus("OCCUPIED");
         cafeTableRepository.save(cafeTable);
