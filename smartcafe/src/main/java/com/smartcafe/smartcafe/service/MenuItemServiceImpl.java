@@ -17,7 +17,7 @@ import lombok.AllArgsConstructor;
 @AllArgsConstructor 
 public class MenuItemServiceImpl implements  MenuItemService{
     private static final int MAX_IMAGE_BYTES=500000;
-    private static final Pattern IMAGE=Pattern.compile("(?i)https?://[^\\s\"<>/]+[^\\s\"<>]*|/api/item/image/[a-z0-9-]+|[\\p{L}\\p{N}_][\\p{L}\\p{N}_ .()-]*\\.[a-z0-9]{1,5}");
+    private static final Pattern IMAGE=Pattern.compile("(?i)https?://[^\\s\"<>/][^\\s\"<>]*|/api/item/image/[a-z0-9-]+|[\\p{L}\\p{N}_][\\p{L}\\p{N}_ .()-]*\\.[a-z0-9]{1,5}");
     private MenuItemRepository menuItemRepository;
     private CategoryRepository categoryRepository;
     private MenuImageRepository menuImageRepository;

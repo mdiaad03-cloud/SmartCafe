@@ -16,6 +16,8 @@ import java.util.Optional;
 @Service
 public class JwtServiceImpl implements JwtService{
     private static final String VERSION="ver";
+    // Our own tokens are about 200 characters.
+    private static final int MAX_TOKEN_LENGTH=1000;
     private final SecretKey signingKey;
     private final long jwtExpirationMs;
     public JwtServiceImpl(@Value("${app.jwt.secret:}") String jwtSecret,@Value("${app.jwt.expiration-ms:86400000}") long jwtExpirationMs){
@@ -38,8 +40,13 @@ public class JwtServiceImpl implements JwtService{
     }
     @Override
     public Optional<StaffToken> readToken(String token){
+        // Only a signed token has three parts. An encrypted one (JWE) has five and never reaches the parser.
+        if(token==null||token.length()>MAX_TOKEN_LENGTH||token.chars().filter(c->c=='.').count()!=2){
+            return Optional.empty();
+        }
         try{
-            Claims claims=Jwts.parser().verifyWith(signingKey).build().parseSignedClaims(token).getPayload();
+            // No compression algorithm is allowed, so a "zip" header can never unpack a payload (CVE-2026-142242).
+            Claims claims=Jwts.parser().verifyWith(signingKey).zip().clear().and().build().parseSignedClaims(token).getPayload();
             Integer version=claims.get(VERSION,Integer.class);
             if(version==null||claims.getExpiration()==null){
                 return Optional.empty();
