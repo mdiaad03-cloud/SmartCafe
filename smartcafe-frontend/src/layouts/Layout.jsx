@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
 import Navbar from "../components/Navbar/Navbar";
 import Footer from "../components/Footer/Footer";
-import QrScannerModal from "../components/QrScannerModal/QrScannerModal";
+const QrScannerModal = lazy(() => import("../components/QrScannerModal/QrScannerModal"));
 
 function Layout({ tableNumber, cartCount }) {
   const navigate = useNavigate();
@@ -20,7 +20,11 @@ function Layout({ tableNumber, cartCount }) {
         <Outlet />
       </main>
       <Footer />
-      <QrScannerModal isOpen={scannerOpen} onClose={() => setScannerOpen(false)} onResult={handleScanResult} />
+      {scannerOpen && (
+        <Suspense fallback={null}>
+          <QrScannerModal isOpen onClose={() => setScannerOpen(false)} onResult={handleScanResult} />
+        </Suspense>
+      )}
     </div>
   );
 }

@@ -1,0 +1,223 @@
+{
+  "categories": [
+    {
+      "id": 1,
+      "name": "Drinks"
+    },
+    {
+      "id": 2,
+      "name": "Espresso & Coffee"
+    },
+    {
+      "id": 3,
+      "name": "Iced Coffee"
+    },
+    {
+      "id": 4,
+      "name": "Frappuccino"
+    },
+    {
+      "id": 5,
+      "name": "Matcha & Tea"
+    },
+    {
+      "id": 6,
+      "name": "Refreshers"
+    },
+    {
+      "id": 7,
+      "name": "Bakery"
+    }
+  ],
+  "items": [
+    {
+      "id": 1,
+      "name": "Latte",
+      "category": {
+        "id": 1,
+        "name": "Drinks"
+      },
+      "price": 45.5
+    },
+    {
+      "id": 2,
+      "name": "Iced Spanish Latte",
+      "category": {
+        "id": 3,
+        "name": "Iced Coffee"
+      },
+      "price": 85.0
+    },
+    {
+      "id": 3,
+      "name": "Iced Caramel Macchiato",
+      "category": {
+        "id": 3,
+        "name": "Iced Coffee"
+      },
+      "price": 95.0
+    },
+    {
+      "id": 4,
+      "name": "Iced White Chocolate Mocha",
+      "category": {
+        "id": 3,
+        "name": "Iced Coffee"
+      },
+      "price": 100.0
+    },
+    {
+      "id": 5,
+      "name": "Iced Americano",
+      "category": {
+        "id": 3,
+        "name": "Iced Coffee"
+      },
+      "price": 70.0
+    },
+    {
+      "id": 6,
+      "name": "Cold Brew",
+      "category": {
+        "id": 3,
+        "name": "Iced Coffee"
+      },
+      "price": 80.0
+    },
+    {
+      "id": 7,
+      "name": "V60 Ethiopian Guji",
+      "category": {
+        "id": 2,
+        "name": "Espresso & Coffee"
+      },
+      "price": 95.0
+    },
+    {
+      "id": 8,
+      "name": "Cappuccino",
+      "category": {
+        "id": 2,
+        "name": "Espresso & Coffee"
+      },
+      "price": 75.0
+    },
+    {
+      "id": 9,
+      "name": "Flat White",
+      "category": {
+        "id": 2,
+        "name": "Espresso & Coffee"
+      },
+      "price": 80.0
+    },
+    {
+      "id": 10,
+      "name": "Double Espresso",
+      "category": {
+        "id": 2,
+        "name": "Espresso & Coffee"
+      },
+      "price": 60.0
+    },
+    {
+      "id": 11,
+      "name": "Caramel Frappuccino",
+      "category": {
+        "id": 4,
+        "name": "Frappuccino"
+      },
+      "price": 110.0
+    },
+    {
+      "id": 12,
+      "name": "Java Chip Frappuccino",
+      "category": {
+        "id": 4,
+        "name": "Frappuccino"
+      },
+      "price": 115.0
+    },
+    {
+      "id": 13,
+      "name": "Mocha Frappuccino",
+      "category": {
+        "id": 4,
+        "name": "Frappuccino"
+      },
+      "price": 110.0
+    },
+    {
+      "id": 14,
+      "name": "Iced Matcha Latte",
+      "category": {
+        "id": 5,
+        "name": "Matcha & Tea"
+      },
+      "price": 95.0
+    },
+    {
+      "id": 15,
+      "name": "Chai Tea Latte",
+      "category": {
+        "id": 5,
+        "name": "Matcha & Tea"
+      },
+      "price": 85.0
+    },
+    {
+      "id": 16,
+      "name": "Karkadeh Berry Cooler",
+      "category": {
+        "id": 6,
+        "name": "Refreshers"
+      },
+      "price": 65.0
+    },
+    {
+      "id": 17,
+      "name": "Strawberry Acai Refresher",
+      "category": {
+        "id": 6,
+        "name": "Refreshers"
+      },
+      "price": 90.0
+    },
+    {
+      "id": 18,
+      "name": "Mango Dragonfruit Refresher",
+      "category": {
+        "id": 6,
+        "name": "Refreshers"
+      },
+      "price": 95.0
+    },
+    {
+      "id": 19,
+      "name": "Fresh Mango Cooler",
+      "category": {
+        "id": 6,
+        "name": "Refreshers"
+      },
+      "price": 75.0
+    },
+    {
+      "id": 20,
+      "name": "Butter Croissant",
+      "category": {
+        "id": 7,
+        "name": "Bakery"
+      },
+      "price": 65.0
+    },
+    {
+      "id": 21,
+      "name": "Chocolate Muffin",
+      "category": {
+        "id": 7,
+        "name": "Bakery"
+      },
+      "price": 70.0
+    }
+  ]
+}

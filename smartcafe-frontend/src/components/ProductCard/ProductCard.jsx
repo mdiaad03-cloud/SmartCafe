@@ -20,9 +20,9 @@ function ProductCard({ item, colorIndex = 0, onAddToCart }) {
             {item.badge}
           </Badge>
         )}
-        <img src={photo} alt={item.name} className="w-full h-full object-cover rounded-[24px]" />
+        <img loading={colorIndex < 3 ? "eager" : "lazy"} decoding="async" src={photo} alt={item.name} className="w-full h-full object-cover rounded-[24px]" />
         <div className={`absolute inset-0 ${tileBg} opacity-20 mix-blend-multiply pointer-events-none`} />
-        <Button variant="icon" onClick={() => onAddToCart(item)} aria-label={`Add ${item.name}`} className="absolute bottom-3 right-3 z-20 min-w-[44px] min-h-[44px]">
+        <Button disabled={!onAddToCart} variant="icon" onClick={() => onAddToCart(item)} aria-label={`Add ${item.name}`} className="disabled:opacity-50 disabled:cursor-wait absolute bottom-3 right-3 z-20 min-w-[44px] min-h-[44px]">
           <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
             <line x1="12" y1="5" x2="12" y2="19" />
             <line x1="5" y1="12" x2="19" y2="12" />

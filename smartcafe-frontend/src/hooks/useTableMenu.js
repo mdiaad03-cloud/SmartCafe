@@ -5,6 +5,8 @@ import { getTableByToken, startSession } from "../services/tableService";
 import { addToCart, getCart, removeFromCart } from "../services/cartService";
 import { createOrder } from "../services/orderService";
 
+import preview from "../data/menuPreview.json";
+
 function countCartItems(items) {
   return items.reduce((sum, item) => sum + item.quantity, 0);
 }
@@ -21,8 +23,8 @@ export function useTableMenu({
   const sessionStartRef = useRef({});
 
   const [status, setStatus] = useState("loading");
-  const [categories, setCategories] = useState([]);
-  const [menuItems, setMenuItems] = useState([]);
+  const [categories, setCategories] = useState(preview.categories);
+  const [menuItems, setMenuItems] = useState(preview.items);
   const [cartItems, setCartItems] = useState([]);
   const [errorMessage, setErrorMessage] = useState("");
   const [pendingItem, setPendingItem] = useState(null);
@@ -33,12 +35,13 @@ export function useTableMenu({
   const tableId = session ? session.tableId : null;
 
   useEffect(() => {
+    let current = true;
     async function loadInitialData() {
       setStatus("loading");
 
       try {
-        const cats = await getCategories();
-        const items = await getMenuItems();
+        const [cats, items] = await Promise.all([getCategories(), getMenuItems()]);
+        if (!current) return;
 
         setCategories(cats);
         setMenuItems(items);
@@ -60,6 +63,7 @@ export function useTableMenu({
 
           try {
             const { table, started, cart } = await sessionPromise;
+            if (!current) return;
 
             const displayNum = table.number > 0 ? table.number : table.id;
 
@@ -78,13 +82,15 @@ export function useTableMenu({
           }
         } else if (sessionId) {
           const cart = await getCart(sessionId);
+          if (!current) return;
           setCartItems(cart);
           onCartCountChange(countCartItems(cart));
         }
 
         setStatus("success");
       } catch (err) {
-        if (err.response && err.response.status === 404) {
+        if (!current) return;
+        if (qrToken && err.response && err.response.status === 404) {
           setStatus("not-found");
           return;
         }
@@ -95,6 +101,7 @@ export function useTableMenu({
     }
 
     loadInitialData();
+    return () => { current = false; };
   }, [qrToken]);
 
   useEffect(() => {
