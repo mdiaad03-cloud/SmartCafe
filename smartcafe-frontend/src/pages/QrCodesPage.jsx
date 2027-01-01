@@ -3,20 +3,22 @@ import { Link } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import QRCode from "qrcode";
 import Button from "../components/ui/Button";
-import { addTable, getTables } from "../services/tableService";
+import { addTable, getTableQrCodes } from "../services/tableService";
 import { buildTableUrl } from "../utils/qr";
+import { useI18n } from "../i18n";
 
 function QrCodesPage() {
+  const { t } = useI18n();
   const [tables, setTables] = useState([]);
   const [status, setStatus] = useState("loading");
   const [number, setNumber] = useState("");
   const [seats, setSeats] = useState(4);
-  const [formError, setFormError] = useState("");
+  const [formError, setFormError] = useState(null);
   const [adding, setAdding] = useState(false);
 
   async function loadTables(signal) {
     try {
-      setTables(await getTables(signal));
+      setTables(await getTableQrCodes(signal));
       setStatus("success");
     } catch {
       if (!(signal && signal.aborted)) {
@@ -38,16 +40,16 @@ function QrCodesPage() {
     const seatCount = Number(seats);
 
     if (!Number.isInteger(tableNumber) || tableNumber < 1 || !Number.isInteger(seatCount) || seatCount < 1) {
-      setFormError("Enter a table number and seat count of at least 1.");
+      setFormError({ key: "qr.invalid" });
       return;
     }
 
-    if (tables.some((t) => t.number === tableNumber)) {
-      setFormError(`Table ${tableNumber} already exists.`);
+    if (tables.some((table) => table.number === tableNumber)) {
+      setFormError({ key: "qr.exists", vars: { n: tableNumber } });
       return;
     }
 
-    setFormError("");
+    setFormError(null);
     setAdding(true);
 
     try {
@@ -55,7 +57,7 @@ function QrCodesPage() {
       setNumber("");
       await loadTables();
     } catch {
-      setFormError("Could not add the table.");
+      setFormError({ key: "qr.addFailed" });
     } finally {
       setAdding(false);
     }
@@ -73,23 +75,23 @@ function QrCodesPage() {
     <div className="container py-10">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6 print:hidden">
         <div>
-          <h1 className="font-display text-2xl font-extrabold text-ink">Table QR codes</h1>
-          <p className="text-xs text-muted">Print these and place one on each table.</p>
+          <h1 className="font-display text-2xl font-extrabold text-ink">{t("qr.title")}</h1>
+          <p className="text-xs text-muted">{t("qr.subtitle")}</p>
         </div>
         <div className="flex items-center gap-2">
           <Link to="/dashboard" className="inline-flex items-center min-h-[44px] text-sm font-semibold text-coral underline">
-            ← Dashboard
+            {t("common.backDashboard")}
           </Link>
           <Button variant="dark" onClick={() => window.print()} className="min-h-[44px]">
-            Print all
+            {t("qr.printAll")}
           </Button>
         </div>
       </div>
 
-      <form onSubmit={handleAdd} className="flex flex-wrap items-end gap-3 mb-8 print:hidden" aria-label="Add a table">
+      <form onSubmit={handleAdd} className="flex flex-wrap items-end gap-3 mb-8 print:hidden" aria-label={t("qr.addForm")}>
         <div>
           <label htmlFor="table-number" className="block text-xs font-semibold text-ink mb-1">
-            Table number
+            {t("qr.number")}
           </label>
           <input
             id="table-number"
@@ -102,7 +104,7 @@ function QrCodesPage() {
         </div>
         <div>
           <label htmlFor="table-seats" className="block text-xs font-semibold text-ink mb-1">
-            Seats
+            {t("qr.seats")}
           </label>
           <input
             id="table-seats"
@@ -114,33 +116,33 @@ function QrCodesPage() {
           />
         </div>
         <Button type="submit" disabled={adding} className="min-h-[44px] disabled:opacity-60">
-          {adding ? "Adding..." : "Add table"}
+          {adding ? t("qr.adding") : t("qr.add")}
         </Button>
         {formError && (
           <p role="alert" className="text-xs text-coral basis-full">
-            {formError}
+            {t(formError.key, formError.vars)}
           </p>
         )}
       </form>
 
-      {status === "loading" && <p className="text-sm text-muted">Loading tables...</p>}
-      {status === "error" && <p className="text-sm text-coral">Could not load tables. Check that the server is running.</p>}
-      {status === "success" && tables.length === 0 && <p className="text-sm text-muted">No tables yet. Add your first one above.</p>}
+      {status === "loading" && <p className="text-sm text-muted">{t("qr.loading")}</p>}
+      {status === "error" && <p className="text-sm text-coral">{t("qr.loadError")}</p>}
+      {status === "success" && tables.length === 0 && <p className="text-sm text-muted">{t("qr.empty")}</p>}
 
       <ul className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
         {tables.map((table) => (
           <li key={table.id} className="rounded-2xl border border-line bg-white p-4 text-center break-inside-avoid">
-            <p className="font-display font-extrabold text-ink mb-3">Table {table.number}</p>
+            <p className="font-display font-extrabold text-ink mb-3">{t("order.table", { n: table.number })}</p>
             <div className="flex justify-center mb-3">
-              <QRCodeSVG value={buildTableUrl(table.qrToken)} size={140} marginSize={2} title={`QR code for table ${table.number}`} />
+              <QRCodeSVG value={buildTableUrl(table.qrToken)} size={140} marginSize={2} title={t("qr.codeTitle", { n: table.number })} />
             </div>
-            <p className="text-[11px] text-muted mb-2">{table.seats} seats · scan to order</p>
+            <p className="text-[11px] text-muted mb-2">{t("qr.scanToOrder", { n: table.seats })}</p>
             <button
               type="button"
               onClick={() => handleDownload(table)}
               className="min-h-[44px] text-xs font-semibold text-coral underline cursor-pointer print:hidden"
             >
-              Download PNG
+              {t("qr.download")}
             </button>
           </li>
         ))}

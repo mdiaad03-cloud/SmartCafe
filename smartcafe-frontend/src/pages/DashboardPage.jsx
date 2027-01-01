@@ -3,22 +3,25 @@ import { Link, useNavigate } from "react-router-dom";
 import DashboardOrders from "../components/DashboardOrders/DashboardOrders";
 import DashboardTables from "../components/DashboardTables/DashboardTables";
 import BookingList from "../components/BookingList/BookingList";
-import { getOrders, updateOrderStatus } from "../services/orderService";
+import { confirmPayment, getOrders, updateOrderStatus } from "../services/orderService";
 import { endSession, getTables } from "../services/tableService";
 import { cancelBooking, getBookings } from "../services/bookingService";
 import { logout } from "../services/authService";
+import { useI18n } from "../i18n";
 
 const POLL_MS = 5000;
 
 function DashboardPage() {
   const navigate = useNavigate();
+  const { t, errorText } = useI18n();
   const [tab, setTab] = useState("orders");
   const [orders, setOrders] = useState([]);
   const [tables, setTables] = useState([]);
   const [bookings, setBookings] = useState([]);
-  const [ordersError, setOrdersError] = useState("");
-  const [tablesError, setTablesError] = useState("");
-  const [bookingsError, setBookingsError] = useState("");
+  // Errors are kept as {key, raw} so switching language retranslates them.
+  const [ordersError, setOrdersError] = useState(null);
+  const [tablesError, setTablesError] = useState(null);
+  const [bookingsError, setBookingsError] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busyOrderId, setBusyOrderId] = useState(null);
   const [busyTableId, setBusyTableId] = useState(null);
@@ -26,10 +29,10 @@ function DashboardPage() {
   const loadOrders = useCallback(async (signal) => {
     try {
       setOrders(await getOrders(signal));
-      setOrdersError("");
+      setOrdersError(null);
     } catch {
       if (!(signal && signal.aborted)) {
-        setOrdersError("Could not refresh orders. Retrying...");
+        setOrdersError({ key: "error.refreshOrders" });
       }
     } finally {
       setLoading(false);
@@ -39,10 +42,10 @@ function DashboardPage() {
   const loadTables = useCallback(async (signal) => {
     try {
       setTables(await getTables(signal));
-      setTablesError("");
+      setTablesError(null);
     } catch {
       if (!(signal && signal.aborted)) {
-        setTablesError("Could not load tables.");
+        setTablesError({ key: "error.loadTables" });
       }
     }
   }, []);
@@ -50,10 +53,10 @@ function DashboardPage() {
   const loadBookings = useCallback(async (signal) => {
     try {
       setBookings(await getBookings(signal));
-      setBookingsError("");
+      setBookingsError(null);
     } catch {
       if (!(signal && signal.aborted)) {
-        setBookingsError("Could not load bookings.");
+        setBookingsError({ key: "error.loadBookings" });
       }
     }
   }, []);
@@ -77,18 +80,26 @@ function DashboardPage() {
     };
   }, [loadOrders, loadTables, loadBookings]);
 
-  async function handleStatusChange(orderId, status) {
+  async function runOrderAction(orderId, request, key) {
     setBusyOrderId(orderId);
 
     try {
-      const updated = await updateOrderStatus(orderId, status);
+      const updated = await request();
       setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, ...updated } : o)));
-      setOrdersError("");
-    } catch {
-      setOrdersError("Could not update that order.");
+      setOrdersError(null);
+    } catch (err) {
+      setOrdersError({ key, raw: err?.response?.data?.error });
     } finally {
       setBusyOrderId(null);
     }
+  }
+
+  function handleStatusChange(orderId, status) {
+    return runOrderAction(orderId, () => updateOrderStatus(orderId, status), "error.updateOrder");
+  }
+
+  function handleConfirmPayment(orderId) {
+    return runOrderAction(orderId, () => confirmPayment(orderId), "error.confirmPayment");
   }
 
   async function handleEndSession(tableId) {
@@ -97,9 +108,9 @@ function DashboardPage() {
     try {
       await endSession(tableId);
       await loadTables();
-      setTablesError("");
+      setTablesError(null);
     } catch {
-      setTablesError("Could not end that session.");
+      setTablesError({ key: "error.endSession" });
     } finally {
       setBusyTableId(null);
     }
@@ -111,9 +122,9 @@ function DashboardPage() {
       setBookings((prev) =>
         prev.map((b) => (String(b.id) === String(bookingId) ? { ...b, ...(updated || {}), status: "CANCELLED" } : b))
       );
-      setBookingsError("");
+      setBookingsError(null);
     } catch {
-      setBookingsError("Could not cancel that booking.");
+      setBookingsError({ key: "error.cancelThatBooking" });
     }
   }
 
@@ -131,19 +142,22 @@ function DashboardPage() {
     <div className="container py-10">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
-          <h1 className="font-display text-2xl font-extrabold text-ink">Barista dashboard</h1>
-          <p className="text-xs text-muted">Refreshes every {POLL_MS / 1000} seconds</p>
+          <h1 className="font-display text-2xl font-extrabold text-ink">{t("dash.title")}</h1>
+          <p className="text-xs text-muted">{t("dash.refresh", { n: POLL_MS / 1000 })}</p>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
+          <Link to="/dashboard/menu" className="inline-flex items-center min-h-[44px] text-sm font-semibold text-coral underline">
+            {t("dash.menuLink")}
+          </Link>
           <Link to="/dashboard/qr" className="inline-flex items-center min-h-[44px] text-sm font-semibold text-coral underline">
-            Table QR codes →
+            {t("dash.qrLink")}
           </Link>
           <button
             type="button"
             onClick={handleLogout}
             className="inline-flex items-center min-h-[44px] rounded-full border border-line bg-white text-ink text-xs font-semibold px-4 cursor-pointer transition hover:border-ink"
           >
-            Log out
+            {t("dash.logout")}
           </button>
         </div>
       </div>
@@ -151,27 +165,27 @@ function DashboardPage() {
       <div className="grid grid-cols-3 gap-3 mb-6">
         <div className="rounded-2xl bg-sand p-4 text-center">
           <p className="font-display text-2xl font-extrabold text-ink">{count("PENDING")}</p>
-          <p className="text-xs text-muted">Pending</p>
+          <p className="text-xs text-muted">{t("filter.PENDING")}</p>
         </div>
         <div className="rounded-2xl bg-sky p-4 text-center">
           <p className="font-display text-2xl font-extrabold text-ink">{count("PREPARING")}</p>
-          <p className="text-xs text-muted">Preparing</p>
+          <p className="text-xs text-muted">{t("filter.PREPARING")}</p>
         </div>
         <div className="rounded-2xl bg-mint p-4 text-center">
           <p className="font-display text-2xl font-extrabold text-ink">{count("READY")}</p>
-          <p className="text-xs text-muted">Ready</p>
+          <p className="text-xs text-muted">{t("filter.READY")}</p>
         </div>
       </div>
 
-      <div className="flex gap-2 mb-5" role="tablist" aria-label="Dashboard sections">
+      <div className="flex gap-2 mb-5" role="tablist" aria-label={t("dash.sections")}>
         <button type="button" role="tab" aria-selected={tab === "orders"} onClick={() => setTab("orders")} className={tabClass("orders")}>
-          Orders
+          {t("dash.orders")}
         </button>
         <button type="button" role="tab" aria-selected={tab === "tables"} onClick={() => setTab("tables")} className={tabClass("tables")}>
-          Tables
+          {t("dash.tables")}
         </button>
         <button type="button" role="tab" aria-selected={tab === "bookings"} onClick={() => setTab("bookings")} className={tabClass("bookings")}>
-          Bookings
+          {t("dash.bookings")}
         </button>
       </div>
 
@@ -179,13 +193,18 @@ function DashboardPage() {
         <>
           {ordersError && (
             <p role="alert" className="mb-3 text-xs text-coral">
-              {ordersError}
+              {errorText(ordersError.raw, ordersError.key)}
             </p>
           )}
           {loading ? (
-            <p className="text-sm text-muted">Loading orders...</p>
+            <p className="text-sm text-muted">{t("dash.loadingOrders")}</p>
           ) : (
-            <DashboardOrders orders={orders} onStatusChange={handleStatusChange} busyOrderId={busyOrderId} />
+            <DashboardOrders
+              orders={orders}
+              onStatusChange={handleStatusChange}
+              onConfirmPayment={handleConfirmPayment}
+              busyOrderId={busyOrderId}
+            />
           )}
         </>
       )}
@@ -194,7 +213,7 @@ function DashboardPage() {
         <>
           {tablesError && (
             <p role="alert" className="mb-3 text-xs text-coral">
-              {tablesError}
+              {errorText(tablesError.raw, tablesError.key)}
             </p>
           )}
           <DashboardTables tables={tables} orders={orders} onEndSession={handleEndSession} busyTableId={busyTableId} />
@@ -205,7 +224,7 @@ function DashboardPage() {
         <>
           {bookingsError && (
             <p role="alert" className="mb-3 text-xs text-coral">
-              {bookingsError}
+              {errorText(bookingsError.raw, bookingsError.key)}
             </p>
           )}
           <BookingList bookings={bookings} onCancel={handleCancelBooking} />

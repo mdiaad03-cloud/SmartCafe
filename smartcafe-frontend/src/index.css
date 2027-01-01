@@ -23,3 +23,12 @@
   padding-left: 1.5rem;
   padding-right: 1.5rem;
 }
+html[lang="ar"] {
+  --font-display: "Cairo", sans-serif;
+  --font-body: "Cairo", sans-serif;
+}
+/* Letter spacing breaks joined Arabic letters. */
+html[lang="ar"],
+html[lang="ar"] * {
+  letter-spacing: 0 !important;
+}

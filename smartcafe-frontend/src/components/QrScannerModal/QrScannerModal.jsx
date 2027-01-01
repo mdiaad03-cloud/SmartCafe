@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
 import Button from "../ui/Button";
 import { extractQrToken } from "../../utils/qr";
+import { useI18n } from "../../i18n";
 
 // Lets a guest scan a table QR with the camera, or paste the link by hand.
 function QrScannerModal({ isOpen, onClose, onResult }) {
+  const { t } = useI18n();
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const onResultRef = useRef(onResult);
@@ -57,7 +59,7 @@ function QrScannerModal({ isOpen, onClose, onResult }) {
       setCameraError("");
 
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        setCameraError("Camera isn't available here. Paste the table link below instead.");
+        setCameraError("scan.noCamera");
         return;
       }
 
@@ -73,7 +75,7 @@ function QrScannerModal({ isOpen, onClose, onResult }) {
         await videoRef.current.play();
         scanFrame();
       } catch {
-        setCameraError("Could not use the camera. Allow camera access, or paste the table link below.");
+        setCameraError("scan.denied");
       }
     }
 
@@ -117,7 +119,7 @@ function QrScannerModal({ isOpen, onClose, onResult }) {
     const token = extractQrToken(manualValue);
 
     if (!token) {
-      setManualError("That doesn't look like a table link or code.");
+      setManualError("scan.invalid");
       return;
     }
 
@@ -127,17 +129,17 @@ function QrScannerModal({ isOpen, onClose, onResult }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4">
-      <div role="dialog" aria-modal="true" aria-label="Scan table QR code" className="w-full max-w-md rounded-[28px] bg-white p-5 shadow-lg">
+      <div role="dialog" aria-modal="true" aria-label={t("scan.dialog")} className="w-full max-w-md rounded-[28px] bg-white p-5 shadow-lg">
         <div className="flex items-center justify-between mb-3">
-          <h2 className="font-display text-lg font-extrabold text-ink">Scan your table</h2>
-          <button type="button" onClick={onClose} aria-label="Close scanner" className="min-w-[44px] min-h-[44px] text-muted hover:text-ink cursor-pointer">
+          <h2 className="font-display text-lg font-extrabold text-ink">{t("scan.title")}</h2>
+          <button type="button" onClick={onClose} aria-label={t("scan.close")} className="min-w-[44px] min-h-[44px] text-muted hover:text-ink cursor-pointer">
             ✕
           </button>
         </div>
 
         {cameraError ? (
           <p role="alert" className="rounded-xl bg-sand p-3 text-xs text-ink mb-3">
-            {cameraError}
+            {t(cameraError)}
           </p>
         ) : (
           <div className="relative overflow-hidden rounded-2xl bg-ink aspect-square mb-3">
@@ -149,21 +151,22 @@ function QrScannerModal({ isOpen, onClose, onResult }) {
 
         <form onSubmit={handleManualSubmit} className="space-y-2">
           <label htmlFor="manual-qr" className="block text-xs font-semibold text-ink">
-            Or paste the table link / code
+            {t("scan.paste")}
           </label>
           <input
             id="manual-qr"
+            dir="ltr"
             value={manualValue}
             onChange={(e) => setManualValue(e.target.value)}
-            className="w-full min-h-[44px] rounded-xl border border-line px-3 text-sm focus:outline-none focus:ring-2 focus:ring-coral"
+            className="w-full min-h-[44px] rounded-xl border border-line px-3 text-sm focus:outline-none focus:ring-2 focus:ring-coral rtl:text-right"
           />
           {manualError && (
             <p role="alert" className="text-xs text-coral">
-              {manualError}
+              {t(manualError)}
             </p>
           )}
           <Button type="submit" variant="dark" className="w-full min-h-[44px]">
-            Open table
+            {t("scan.open")}
           </Button>
         </form>
       </div>

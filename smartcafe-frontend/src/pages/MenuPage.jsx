@@ -7,9 +7,11 @@ import NamePopup from "../components/NamePopup/NamePopup";
 import Section from "../components/ui/Section";
 import { useTableMenu } from "../hooks/useTableMenu";
 import { getDrinkImage } from "../data/drinkImages";
+import { useI18n } from "../i18n";
 function MenuPage({
   session,
   onSaveSession,
+  onClearSession,
   customerName,
   onSaveCustomerName,
   onCartCountChange,
@@ -19,6 +21,7 @@ function MenuPage({
   onSearchChange,
 }) {
   const { qrToken } = useParams();
+  const { t } = useI18n();
   const tableNumber = session ? session.tableNumber : null;
   const {
     status,
@@ -33,10 +36,10 @@ function MenuPage({
     handleSaveName,
     handleRemoveItem,
     handleSendOrder,
-  } = useTableMenu({ qrToken, session, onSaveSession, customerName, onSaveCustomerName, onCartCountChange });
+  } = useTableMenu({ qrToken, session, onSaveSession, onClearSession, customerName, onSaveCustomerName, onCartCountChange });
   const ready = status === "success";
   if (status === "not-found") {
-    return <div className="container py-16 text-sm text-coral">Table QR code not found.</div>;
+    return <div className="container py-16 text-sm text-coral">{t("menu.qrNotFound")}</div>;
   }
   return (
     <div className="pb-24 lg:pb-0">
@@ -46,10 +49,10 @@ function MenuPage({
           {!ready && (
             <div role="status" className="mb-3 text-sm text-muted">
               {status === "error" ? (
-                <>Menu preview only. Live ordering unavailable.{" "}
-                  <button className="underline" onClick={() => window.location.reload()}>Retry</button>
+                <>{t("menu.previewOnly")}{" "}
+                  <button className="underline" onClick={() => window.location.reload()}>{t("common.retry")}</button>
                 </>
-              ) : "Checking current prices and availability…"}
+              ) : t("menu.checking")}
             </div>
           )}
         <MenuSection

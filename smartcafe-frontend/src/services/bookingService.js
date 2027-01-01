@@ -42,7 +42,7 @@ export function addMinutes(time, minutes) {
   return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
 }
 
-// Returns an object of field -> message. Empty object means the form is valid.
+// Returns an object of field -> i18n key. Empty object means the form is valid.
 export function validateBooking(values, now = new Date()) {
   const errors = {};
   const name = (values.customerName || "").trim();
@@ -50,35 +50,35 @@ export function validateBooking(values, now = new Date()) {
   const partySize = Number(values.partySize);
 
   if (name.length < 2) {
-    errors.customerName = "Please enter your name.";
+    errors.customerName = "booking.err.name";
   }
 
   if (!/^\d{10,15}$/.test(digits)) {
-    errors.phone = "Enter a valid phone number (10-15 digits).";
+    errors.phone = "booking.err.phone";
   }
 
   const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 
   if (!values.bookingDate) {
-    errors.bookingDate = "Pick a date.";
+    errors.bookingDate = "booking.err.date";
   } else if (values.bookingDate < today) {
-    errors.bookingDate = "The date can't be in the past.";
+    errors.bookingDate = "booking.err.pastDate";
   }
 
   if (!values.startTime) {
-    errors.startTime = "Pick a start time.";
+    errors.startTime = "booking.err.start";
   } else if (values.bookingDate === today && values.startTime < `${pad(now.getHours())}:${pad(now.getMinutes())}`) {
-    errors.startTime = "That time has already passed.";
+    errors.startTime = "booking.err.pastTime";
   }
 
   if (!values.endTime) {
-    errors.endTime = "The booking must end before midnight.";
+    errors.endTime = "booking.err.midnight";
   } else if (values.startTime && values.endTime <= values.startTime) {
-    errors.endTime = "End time must be after the start time.";
+    errors.endTime = "booking.err.endAfter";
   }
 
   if (!Number.isInteger(partySize) || partySize < 1 || partySize > 20) {
-    errors.partySize = "Party size must be between 1 and 20.";
+    errors.partySize = "booking.err.party";
   }
 
   return errors;

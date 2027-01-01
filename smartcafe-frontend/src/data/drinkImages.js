@@ -47,6 +47,10 @@ export function getDrinkImage(name) {
   return drinkImages[key] || defaultDrink;
 }
 export function resolveDrinkImage(item) {
+  // Uploaded photos are served by the backend, which may be on another origin.
+  if (item && item.image && item.image.startsWith("/api/")) {
+    return `${(import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "")}${item.image}`;
+  }
   if (item && item.image && (item.image.startsWith("http") || item.image.startsWith("/"))) {
     return item.image;
   }

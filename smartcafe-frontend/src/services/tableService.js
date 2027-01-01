@@ -9,14 +9,14 @@ export async function getTableByToken(qrToken, signal) {
   const response = await api.get(`/api/tables/${qrToken}`, { signal });
   return response.data;
 }
-// Starts an ACTIVE session for a table or returns the existing one.
-export async function startSession(tableId, signal) {
-  const response = await api.post(`/api/session/start/${tableId}`, null, { signal });
+// Starts an ACTIVE session for the scanned table or returns the existing one.
+export async function startSession(qrToken, signal) {
+  const response = await api.post(`/api/session/start/${encodeURIComponent(qrToken)}`, null, { signal });
   return response.data;
 }
-// Gets the current ACTIVE session for a table.
-export async function getActiveSession(tableId, signal) {
-  const response = await api.get(`/api/session/active/${tableId}`, { signal });
+// Fetches every table with its QR token (admin).
+export async function getTableQrCodes(signal) {
+  const response = await api.get("/api/tables/qr-codes", { signal });
   return response.data;
 }
 // Creates a new cafe table; the backend generates its QR token (admin).

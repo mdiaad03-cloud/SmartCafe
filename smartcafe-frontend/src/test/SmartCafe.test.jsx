@@ -28,6 +28,8 @@ vi.mock("../services/orderService", () => ({
   payOrder: vi.fn(),
   getOrderItems: vi.fn(),
   getOrders: vi.fn(),
+  getOrder: vi.fn(),
+  confirmPayment: vi.fn(),
   updateOrderStatus: vi.fn(),
   createOrder: vi.fn(),
 }));
@@ -150,37 +152,47 @@ describe("OrderTracker", () => {
 });
 
 describe("PaymentMock", () => {
-  it("TC-16 pays with the chosen method and shows the paid state", async () => {
-    payOrder.mockResolvedValue({});
-    const onPaid = vi.fn();
-    render(<PaymentMock orderId={5} amount={224} onPaid={onPaid} />);
+  it("TC-16 requests payment with the chosen method and does not show paid", async () => {
+    payOrder.mockResolvedValue({ paymentStatus: "REQUESTED", paymentMethod: "CARD" });
+    const onRequested = vi.fn();
+    render(<PaymentMock orderId={5} amount={224} paymentStatus="UNPAID" onRequested={onRequested} />);
 
     fireEvent.click(screen.getByLabelText("Card"));
-    fireEvent.click(screen.getByRole("button", { name: /pay 224 egp/i }));
+    fireEvent.click(screen.getByRole("button", { name: /pay 224 egp at the bar/i }));
 
-    await waitFor(() => expect(screen.getByText(/paid ✓/i)).toBeInTheDocument());
+    await waitFor(() => expect(onRequested).toHaveBeenCalledWith({ paymentStatus: "REQUESTED", paymentMethod: "CARD" }));
     expect(payOrder).toHaveBeenCalledWith(5, "CARD");
-    expect(onPaid).toHaveBeenCalledWith("CARD");
+    expect(screen.queryByText(/paid ✓/i)).toBeNull();
   });
 
-  it("TC-17 still succeeds in demo mode when the pay endpoint is missing", async () => {
+  it("TC-17 shows an error and no paid state when the pay endpoint answers 404", async () => {
     payOrder.mockRejectedValue(notFound());
-    render(<PaymentMock orderId={6} amount={100} />);
+    const onRequested = vi.fn();
+    render(<PaymentMock orderId={6} amount={100} onRequested={onRequested} />);
     fireEvent.click(screen.getByRole("button", { name: /pay 100 egp/i }));
-    await waitFor(() => expect(screen.getByText(/paid ✓/i)).toBeInTheDocument());
+    expect(await screen.findByRole("alert")).toHaveTextContent(/payment failed/i);
+    expect(screen.queryByText(/paid ✓/i)).toBeNull();
+    expect(onRequested).not.toHaveBeenCalled();
   });
 
-  it("TC-18 shows an error on a real server failure", async () => {
-    payOrder.mockRejectedValue(badRequest());
+  it("TC-18 shows an error and no paid state on a network failure", async () => {
+    payOrder.mockRejectedValue(new Error("Network Error"));
     render(<PaymentMock orderId={7} amount={100} />);
     fireEvent.click(screen.getByRole("button", { name: /pay 100 egp/i }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/payment failed/i);
+    expect(screen.queryByText(/paid ✓/i)).toBeNull();
   });
 
-  it("TC-19 remembers a paid order after a reload", () => {
+  it("TC-19 shows waiting for a request and paid only when the server says so", () => {
     localStorage.setItem("smartcafe_paid_orders", JSON.stringify({ 8: { method: "CASH" } }));
-    render(<PaymentMock orderId={8} amount={100} />);
-    expect(screen.getByText(/paid ✓/i)).toBeInTheDocument();
+    const { rerender } = render(<PaymentMock orderId={8} amount={100} paymentStatus={null} />);
+    expect(screen.queryByText(/paid ✓/i)).toBeNull();
+
+    rerender(<PaymentMock orderId={8} amount={100} paymentStatus="REQUESTED" paymentMethod="WALLET" />);
+    expect(screen.getByRole("status")).toHaveTextContent(/waiting for staff to confirm.*mobile wallet.*100 egp/i);
+
+    rerender(<PaymentMock orderId={8} amount={100} paymentStatus="PAID" paymentMethod="WALLET" />);
+    expect(screen.getByRole("status")).toHaveTextContent(/paid ✓.*confirmed by staff/i);
   });
 });
 

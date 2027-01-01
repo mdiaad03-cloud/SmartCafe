@@ -1,9 +1,11 @@
 import ProductCard from "../ProductCard/ProductCard";
+import { useI18n } from "../../i18n";
 function MenuGrid({ menuItems, onAddToCart }) {
+  const { t } = useI18n();
   if (menuItems.length === 0) {
     return (
       <div className="rounded-3xl bg-white border border-line p-10 text-center text-sm text-muted">
-        No drinks found in this category.
+        {t("menu.empty")}
       </div>
     );
   }

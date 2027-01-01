@@ -5,11 +5,24 @@ const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || "",
 });
 
-// Sends the admin token with every request when there is one.
+// The guest's table session token, if this browser has one.
+function getSessionToken() {
+  try {
+    return JSON.parse(localStorage.getItem("smartcafe_session"))?.sessionToken;
+  } catch {
+    return null;
+  }
+}
+
+// Sends the admin token and the table session token with every request when there are any.
 api.interceptors.request.use((config) => {
   const token = getToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
+  }
+  const sessionToken = getSessionToken();
+  if (sessionToken) {
+    config.headers["X-Session-Token"] = sessionToken;
   }
   return config;
 });

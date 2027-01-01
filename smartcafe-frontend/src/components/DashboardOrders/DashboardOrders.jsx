@@ -1,24 +1,39 @@
 import { useState } from "react";
 import { getOrderItems } from "../../services/orderService";
+import { formatTime, parseOrderDate } from "../../utils/time";
+import { useI18n } from "../../i18n";
 
-const FILTERS = ["ALL", "PENDING", "PREPARING", "READY"];
+export { formatTime, parseOrderDate };
+
+const FILTERS = ["ALL", "PENDING", "PREPARING", "READY", "CANCELLED"];
 
 const STATUS_STYLE = {
   PENDING: "bg-sand",
   PREPARING: "bg-sky",
   READY: "bg-mint",
+  CANCELLED: "bg-line",
 };
+
+const DONE_STATUSES = ["READY", "DELIVERED", "CANCELLED"];
+
+function paymentLabel({ paymentStatus, paymentMethod }, t, label) {
+  const key = { REQUESTED: "orders.wants", PAID: "orders.paid" }[paymentStatus];
+  if (!key) {
+    return t("orders.unpaid");
+  }
+  return paymentMethod ? `${t(key)} · ${label("methodShort", paymentMethod)}` : t(key);
+}
 
 const NEXT_ACTION = {
-  PENDING: { next: "PREPARING", label: "Start preparing" },
-  PREPARING: { next: "READY", label: "Mark ready" },
+  PENDING: { next: "PREPARING", label: "orders.start" },
+  PREPARING: { next: "READY", label: "orders.ready" },
 };
 
-// Active orders first (oldest first, so nothing waits too long), ready ones last.
+// Active orders first (oldest first, so nothing waits too long), finished ones last.
 function sortOrders(orders) {
   return [...orders].sort((a, b) => {
-    const aDone = a.status === "READY" ? 1 : 0;
-    const bDone = b.status === "READY" ? 1 : 0;
+    const aDone = DONE_STATUSES.includes(a.status) ? 1 : 0;
+    const bDone = DONE_STATUSES.includes(b.status) ? 1 : 0;
 
     if (aDone !== bDone) {
       return aDone - bDone;
@@ -33,28 +48,22 @@ function sortOrders(orders) {
   });
 }
 
-export function parseOrderDate(value) {
-  if (!value) {
-    return new Date(NaN);
-  }
-
-  const trimmed = String(value).trim().replace(/(\.\d{3})\d+/, "$1");
-  const normalized = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed) ? trimmed : `${trimmed}Z`;
-  return new Date(normalized);
-}
-
-export function formatTime(value) {
-  const date = parseOrderDate(value);
-  return Number.isNaN(date.getTime()) ? "" : date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-}
-
-function OrderCard({ order, onStatusChange, busy }) {
+function OrderCard({ order, onStatusChange, onConfirmPayment, busy }) {
+  const { t, label, itemName, formatTime: formatOrderTime } = useI18n();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState(null);
   const [itemsError, setItemsError] = useState(false);
 
   const action = NEXT_ACTION[order.status];
   const tableNumber = order.tableSession && order.tableSession.cafeTable ? order.tableSession.cafeTable.number : "?";
+  const canConfirm = order.paymentStatus !== "PAID" && order.status !== "CANCELLED";
+  const canCancel = canConfirm && order.status !== "DELIVERED";
+
+  function handleCancel() {
+    if (window.confirm(t("orders.cancelConfirm", { n: order.id }))) {
+      onStatusChange(order.id, "CANCELLED");
+    }
+  }
 
   async function toggleItems() {
     const willOpen = !open;
@@ -75,27 +84,39 @@ function OrderCard({ order, onStatusChange, busy }) {
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="font-display text-lg font-extrabold text-ink">
-            #{order.id} <span className="text-muted font-semibold text-sm">· Table {tableNumber}</span>
+            #{order.id} <span className="text-muted font-semibold text-sm">· {t("order.table", { n: tableNumber })}</span>
           </p>
           <p className="text-xs text-muted">
-            {formatTime(order.createdAt)} · {order.total} EGP
+            {formatOrderTime(order.createdAt)} · {order.total} {t("common.egp")}
           </p>
         </div>
-        <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold text-ink ${STATUS_STYLE[order.status] || "bg-sand"}`}>
-          {order.status}
-        </span>
+        <div className="flex flex-col items-end gap-1">
+          <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold text-ink ${STATUS_STYLE[order.status] || "bg-sand"}`}>
+            {label("status", order.status)}
+          </span>
+          <span
+            className={`rounded-full border border-line px-2.5 py-1 text-[11px] font-semibold text-ink ${
+              order.paymentStatus === "PAID" ? "bg-mint" : order.paymentStatus === "REQUESTED" ? "bg-peach" : "bg-white"
+            }`}
+          >
+            {paymentLabel(order, t, label)}
+          </span>
+        </div>
       </div>
 
       {open && (
         <div className="mt-3 pt-3 border-t border-dashed border-line text-sm">
-          {itemsError && <p className="text-xs text-coral">Could not load items.</p>}
-          {!itemsError && items === null && <p className="text-xs text-muted">Loading items...</p>}
+          {itemsError && <p className="text-xs text-coral">{t("orders.itemsError")}</p>}
+          {!itemsError && items === null && <p className="text-xs text-muted">{t("orders.itemsLoading")}</p>}
           {items && (
             <ul className="space-y-1">
               {items.map((item) => (
-                <li key={item.id} className="flex justify-between text-ink">
-                  <span>{item.menuItem.name}</span>
-                  <span className="text-muted">x{item.quantity}</span>
+                <li key={item.id} className="flex justify-between gap-3 text-ink">
+                  <span className="min-w-0">
+                    <span className="block">{itemName(item.menuItem)}</span>
+                    {item.note && <span dir="auto" className="block text-xs text-muted break-words">{item.note}</span>}
+                  </span>
+                  <span className="text-muted">{t("common.qty", { n: item.quantity })}</span>
                 </li>
               ))}
             </ul>
@@ -110,7 +131,7 @@ function OrderCard({ order, onStatusChange, busy }) {
           aria-expanded={open}
           className="min-h-[44px] px-3 rounded-full border border-line text-xs font-semibold text-ink cursor-pointer"
         >
-          {open ? "Hide items" : "Show items"}
+          {open ? t("orders.hide") : t("orders.show")}
         </button>
 
         {action && (
@@ -120,7 +141,29 @@ function OrderCard({ order, onStatusChange, busy }) {
             disabled={busy}
             className="min-h-[44px] px-4 rounded-full bg-coral text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
           >
-            {action.label}
+            {t(action.label)}
+          </button>
+        )}
+
+        {canConfirm && (
+          <button
+            type="button"
+            onClick={() => onConfirmPayment(order.id)}
+            disabled={busy}
+            className="min-h-[44px] px-4 rounded-full bg-ink text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+          >
+            {t("orders.confirmPayment")}
+          </button>
+        )}
+
+        {canCancel && (
+          <button
+            type="button"
+            onClick={handleCancel}
+            disabled={busy}
+            className="min-h-[44px] px-3 rounded-full border border-line text-xs font-semibold text-coral cursor-pointer disabled:opacity-60"
+          >
+            {t("orders.cancel")}
           </button>
         )}
       </div>
@@ -128,14 +171,15 @@ function OrderCard({ order, onStatusChange, busy }) {
   );
 }
 
-function DashboardOrders({ orders = [], onStatusChange, busyOrderId = null }) {
+function DashboardOrders({ orders = [], onStatusChange, onConfirmPayment, busyOrderId = null }) {
+  const { t } = useI18n();
   const [filter, setFilter] = useState("ALL");
 
   const visible = sortOrders(orders).filter((o) => filter === "ALL" || o.status === filter);
 
   return (
     <div>
-      <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label="Filter orders">
+      <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label={t("orders.filter")}>
         {FILTERS.map((f) => (
           <button
             key={f}
@@ -146,17 +190,23 @@ function DashboardOrders({ orders = [], onStatusChange, busyOrderId = null }) {
               filter === f ? "bg-ink text-white border-ink" : "bg-white text-ink border-line"
             }`}
           >
-            {f === "ALL" ? "All" : f.charAt(0) + f.slice(1).toLowerCase()}
+            {t(`filter.${f}`)}
           </button>
         ))}
       </div>
 
       {visible.length === 0 ? (
-        <p className="text-sm text-muted">No orders here.</p>
+        <p className="text-sm text-muted">{t("orders.empty")}</p>
       ) : (
         <ul className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {visible.map((order) => (
-            <OrderCard key={order.id} order={order} onStatusChange={onStatusChange} busy={busyOrderId === order.id} />
+            <OrderCard
+              key={order.id}
+              order={order}
+              onStatusChange={onStatusChange}
+              onConfirmPayment={onConfirmPayment}
+              busy={busyOrderId === order.id}
+            />
           ))}
         </ul>
       )}
