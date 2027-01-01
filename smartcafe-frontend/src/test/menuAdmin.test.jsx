@@ -5,12 +5,12 @@ import { MemoryRouter } from "react-router-dom";
 import MenuAdminPage from "../pages/MenuAdminPage";
 import { I18nProvider } from "../i18n";
 import { latinText } from "./latin";
-import * as menu from "../services/menuService";
+import * as reads from "../services/menuService";
+import * as writes from "../services/menuAdminService";
 import { preparePhoto } from "../utils/image";
 
-vi.mock("../services/menuService", () => ({
-  getCategories: vi.fn(),
-  getMenuItems: vi.fn(),
+vi.mock("../services/menuService", () => ({ getCategories: vi.fn(), getMenuItems: vi.fn() }));
+vi.mock("../services/menuAdminService", () => ({
   addCategory: vi.fn(),
   updateCategory: vi.fn(),
   deleteCategory: vi.fn(),
@@ -50,8 +50,8 @@ const fillNewItem = () => {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  menu.getCategories.mockResolvedValue([drinks, bakery]);
-  menu.getMenuItems.mockResolvedValue([latte]);
+  reads.getCategories.mockResolvedValue([drinks, bakery]);
+  reads.getMenuItems.mockResolvedValue([latte]);
   preparePhoto.mockResolvedValue(new Blob(["x"], { type: "image/webp" }));
 });
 
@@ -76,7 +76,7 @@ describe("list", () => {
   });
 
   it("shows a load error with a retry", async () => {
-    menu.getMenuItems.mockRejectedValueOnce(new Error("offline"));
+    reads.getMenuItems.mockRejectedValueOnce(new Error("offline"));
     render(
       <MemoryRouter>
         <MenuAdminPage />
@@ -95,20 +95,21 @@ describe("item dialog", () => {
     click("Save");
 
     expect(await screen.findByText("Saved")).toHaveAttribute("role", "status");
-    expect(menu.addItem).toHaveBeenCalledWith({
+    expect(writes.addItem).toHaveBeenCalledWith({
       name: "قهوة",
       nameAr: "قهوة",
       price: 45.5,
       image: "",
       available: true,
       category: { id: 1 },
+      options: [],
     });
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(menu.getMenuItems).toHaveBeenCalledTimes(2);
+    expect(reads.getMenuItems).toHaveBeenCalledTimes(2);
   });
 
   it("edits an item and leaves a copied English name empty", async () => {
-    menu.getMenuItems.mockResolvedValue([{ ...latte, name: "لاتيه" }]);
+    reads.getMenuItems.mockResolvedValue([{ ...latte, name: "لاتيه" }]);
     await show();
     click("Edit لاتيه");
     expect(screen.getByLabelText("English name (optional)")).toHaveValue("");
@@ -118,13 +119,14 @@ describe("item dialog", () => {
     click("Save");
 
     await waitFor(() =>
-      expect(menu.updateItem).toHaveBeenCalledWith(10, {
+      expect(writes.updateItem).toHaveBeenCalledWith(10, {
         name: "Latte",
         nameAr: "لاتيه",
         price: 45.5,
         image: "",
         available: false,
         category: { id: 1 },
+        options: [],
       })
     );
   });
@@ -148,7 +150,7 @@ describe("item dialog", () => {
     type("Price (EGP)", "20");
     click("Save");
     expect(screen.getByRole("alert")).toHaveTextContent("Choose a category.");
-    expect(menu.addItem).not.toHaveBeenCalled();
+    expect(writes.addItem).not.toHaveBeenCalled();
   });
 
   it("moves focus in, closes on Escape and gives focus back", async () => {
@@ -165,26 +167,26 @@ describe("item dialog", () => {
 
   it("uploads the photo on save, once, and disables save meanwhile", async () => {
     let finish;
-    menu.uploadImage.mockResolvedValue({ url: "/api/item/image/abc" });
-    menu.addItem.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    writes.uploadImage.mockResolvedValue({ url: "/api/item/image/abc" });
+    writes.addItem.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     await show();
     fillNewItem();
     await pickPhoto();
-    expect(menu.uploadImage).not.toHaveBeenCalled();
+    expect(writes.uploadImage).not.toHaveBeenCalled();
 
     click("Save");
     expect(screen.getByRole("button", { name: "Saving..." })).toBeDisabled();
     fireEvent.submit(screen.getByRole("dialog").querySelector("form"));
-    await waitFor(() => expect(menu.addItem).toHaveBeenCalledTimes(1));
-    expect(menu.addItem.mock.calls[0][0].image).toBe("/api/item/image/abc");
-    expect(menu.uploadImage).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(writes.addItem).toHaveBeenCalledTimes(1));
+    expect(writes.addItem.mock.calls[0][0].image).toBe("/api/item/image/abc");
+    expect(writes.uploadImage).toHaveBeenCalledTimes(1);
     finish({});
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("keeps the values after a failed save and does not upload again", async () => {
-    menu.uploadImage.mockResolvedValue({ url: "/api/item/image/abc" });
-    menu.addItem.mockRejectedValueOnce(httpError("category not found")).mockResolvedValue({});
+    writes.uploadImage.mockResolvedValue({ url: "/api/item/image/abc" });
+    writes.addItem.mockRejectedValueOnce(httpError("category not found")).mockResolvedValue({});
     await show();
     fillNewItem();
     await pickPhoto();
@@ -196,12 +198,12 @@ describe("item dialog", () => {
 
     click("Save");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(menu.uploadImage).toHaveBeenCalledTimes(1);
-    expect(menu.addItem).toHaveBeenCalledTimes(2);
+    expect(writes.uploadImage).toHaveBeenCalledTimes(1);
+    expect(writes.addItem).toHaveBeenCalledTimes(2);
   });
 
   it("removes a saved photo and reports an unreadable one", async () => {
-    menu.getMenuItems.mockResolvedValue([{ ...latte, image: "/api/item/image/old" }]);
+    reads.getMenuItems.mockResolvedValue([{ ...latte, image: "/api/item/image/old" }]);
     vi.stubEnv("VITE_API_BASE_URL", "");
     preparePhoto.mockRejectedValue(new Error("not an image"));
     await show();
@@ -211,22 +213,98 @@ describe("item dialog", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't read that photo.");
     click("Remove");
     click("Save");
-    await waitFor(() => expect(menu.updateItem).toHaveBeenCalled());
-    expect(menu.updateItem.mock.calls[0][1].image).toBe("");
+    await waitFor(() => expect(writes.updateItem).toHaveBeenCalled());
+    expect(writes.updateItem.mock.calls[0][1].image).toBe("");
+  });
+});
+
+describe("options editor", () => {
+  const fill = (group, label, value) => fireEvent.change(within(group).getByLabelText(label), { target: { value } });
+  const save = async () => {
+    click("Save");
+    await waitFor(() => expect(writes.addItem).toHaveBeenCalled());
+    return writes.addItem.mock.calls[0][0].options;
+  };
+
+  it("sends the size and extras templates with added prices", async () => {
+    await show();
+    fillNewItem();
+    click("+ Sizes");
+    click("+ Extras");
+    const [sizes, extras] = screen.getAllByRole("group", { name: /^Group \d/ });
+    fill(sizes, "Added price of choice 2", "١٠");
+    fill(sizes, "Added price of choice 3", "0");
+    fill(extras, "Added price of choice 1", "7.5");
+    fireEvent.click(within(extras).getByRole("button", { name: "Remove choice 2" }));
+
+    expect(await save()).toEqual([
+      {
+        name: "Size",
+        nameAr: "الحجم",
+        required: true,
+        multiple: false,
+        choices: [
+          { name: "Small", nameAr: "صغير", price: 0 },
+          { name: "Medium", nameAr: "وسط", price: 10 },
+          { name: "Large", nameAr: "كبير", price: 0 },
+        ],
+      },
+      { name: "Extras", nameAr: "إضافات", required: false, multiple: true, choices: [{ name: "Extra milk", nameAr: "لبن زيادة", price: 7.5 }] },
+    ]);
+  });
+
+  it("keeps server ids when an item is edited", async () => {
+    const options = [{ id: "g1", name: "Size", nameAr: "الحجم", required: true, multiple: false, choices: [{ id: "c1", name: "Small", nameAr: "صغير", price: 5 }] }];
+    reads.getMenuItems.mockResolvedValue([{ ...latte, options }]);
+    await show();
+    click("Edit Latte");
+    click("Add choice");
+    type("Choice 2 in Arabic", "كبير");
+    click("Save");
+    await waitFor(() => expect(writes.updateItem).toHaveBeenCalled());
+    expect(writes.updateItem.mock.calls[0][1].options).toEqual([
+      { ...options[0], choices: [options[0].choices[0], { name: "كبير", nameAr: "كبير", price: 0 }] },
+    ]);
+  });
+
+  it("refuses unnamed groups, unnamed choices and bad prices", async () => {
+    await show();
+    fillNewItem();
+    click("+ Empty group");
+    click("Save");
+    expect(screen.getByRole("alert")).toHaveTextContent("Every group needs a name.");
+    type("Group name in English", "Milk");
+    click("Save");
+    expect(screen.getByRole("alert")).toHaveTextContent("Every choice needs a name");
+    type("Choice 1 in English", "Oat");
+    type("Added price of choice 1", "10001");
+    click("Save");
+    expect(screen.getByRole("alert")).toHaveTextContent("from 0 to 10000");
+    expect(writes.addItem).not.toHaveBeenCalled();
+  });
+
+  it("stops at 6 groups and 12 choices", async () => {
+    await show();
+    click("Add item");
+    for (let i = 0; i < 6; i += 1) click("+ Empty group");
+    expect(screen.getByRole("button", { name: "+ Sizes" })).toBeDisabled();
+    const first = screen.getByRole("group", { name: "Group 1" });
+    for (let i = 0; i < 11; i += 1) fireEvent.click(within(first).getByRole("button", { name: "Add choice" }));
+    expect(within(first).getByRole("button", { name: "Add choice" })).toBeDisabled();
   });
 });
 
 describe("switch and delete", () => {
   it("moves the switch at once and back again on failure", async () => {
     let fail;
-    menu.updateAvailability.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+    writes.updateAvailability.mockReturnValue(new Promise((_, reject) => (fail = reject)));
     await show();
     const toggle = screen.getByRole("switch", { name: "Latte availability" });
     expect(toggle).toHaveAttribute("aria-checked", "true");
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-checked", "false");
     expect(toggle).toHaveTextContent("Sold out");
-    expect(menu.updateAvailability).toHaveBeenCalledWith(10, false);
+    expect(writes.updateAvailability).toHaveBeenCalledWith(10, false);
 
     fail(new Error("offline"));
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not change availability.");
@@ -238,12 +316,12 @@ describe("switch and delete", () => {
     await show();
     click("Delete Latte");
     expect(confirm).toHaveBeenCalledWith("Delete Latte from the menu?");
-    expect(menu.deleteItem).not.toHaveBeenCalled();
+    expect(writes.deleteItem).not.toHaveBeenCalled();
 
     confirm.mockReturnValue(true);
     click("Delete Latte");
     await waitFor(() => expect(screen.queryByText("Latte")).toBeNull());
-    expect(menu.deleteItem).toHaveBeenCalledWith(10);
+    expect(writes.deleteItem).toHaveBeenCalledWith(10);
   });
 
   it("creates and renames categories", async () => {
@@ -251,13 +329,13 @@ describe("switch and delete", () => {
     click("Add category");
     type("Arabic name", "عصاير");
     click("Save");
-    await waitFor(() => expect(menu.addCategory).toHaveBeenCalledWith({ name: "عصاير", nameAr: "عصاير" }));
+    await waitFor(() => expect(writes.addCategory).toHaveBeenCalledWith({ name: "عصاير", nameAr: "عصاير" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
     click("Edit Bakery");
     type("Arabic name", "مخبوزات");
     click("Save");
-    await waitFor(() => expect(menu.updateCategory).toHaveBeenCalledWith(2, { name: "Bakery", nameAr: "مخبوزات" }));
+    await waitFor(() => expect(writes.updateCategory).toHaveBeenCalledWith(2, { name: "Bakery", nameAr: "مخبوزات" }));
   });
 });
 
@@ -265,9 +343,9 @@ describe("Arabic", () => {
   beforeEach(() => {
     localStorage.removeItem("smartcafe_lang");
     const arabicOnly = { id: 1, name: "مشروبات", nameAr: "مشروبات" };
-    menu.getCategories.mockResolvedValue([arabicOnly, { id: 2, name: "مخبوزات", nameAr: "مخبوزات" }]);
-    menu.getMenuItems.mockResolvedValue([{ ...latte, name: "لاتيه", category: arabicOnly }]);
-    menu.deleteCategory.mockRejectedValue(httpError("category has items, move or delete them first"));
+    reads.getCategories.mockResolvedValue([arabicOnly, { id: 2, name: "مخبوزات", nameAr: "مخبوزات" }]);
+    reads.getMenuItems.mockResolvedValue([{ ...latte, name: "لاتيه", category: arabicOnly }]);
+    writes.deleteCategory.mockRejectedValue(httpError("category has items, move or delete them first"));
     vi.spyOn(window, "confirm").mockReturnValue(true);
   });
 

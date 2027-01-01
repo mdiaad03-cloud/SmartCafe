@@ -2,10 +2,13 @@ import { describe, it, expect, vi } from "vitest";
 import { render, renderHook, screen, fireEvent, act } from "@testing-library/react";
 
 import App from "../App";
-import ar from "../i18n/ar";
-import en from "../i18n/en";
-import { I18nProvider, useI18n } from "../i18n";
+import guestAr from "../i18n/ar";
+import guestEn from "../i18n/en";
+import ownerAr from "../i18n/owner.ar";
+import ownerEn from "../i18n/owner.en";
+import { dictionaries, I18nProvider, useI18n } from "../i18n";
 
+vi.mock("../services/guestService", () => ({ getCafe: vi.fn().mockResolvedValue(null), getBill: vi.fn(), callTable: vi.fn() }));
 vi.mock("../services/menuService", () => ({
   getCategories: vi.fn().mockResolvedValue([]),
   getMenuItems: vi.fn().mockResolvedValue([]),
@@ -18,10 +21,20 @@ const hook = (lang) => {
 };
 
 describe("dictionaries", () => {
-  it("have identical keys and placeholders", () => {
+  it.each([
+    ["guest", guestAr, guestEn],
+    ["owner", ownerAr, ownerEn],
+    ["merged", dictionaries.ar, dictionaries.en],
+  ])("%s have identical keys and placeholders", (_, ar, en) => {
     expect(Object.keys(ar).sort()).toEqual(Object.keys(en).sort());
     for (const key of Object.keys(en)) {
       expect(placeholders(ar[key]), key).toEqual(placeholders(en[key]));
+    }
+  });
+
+  it("owner keys do not override guest keys with other text", () => {
+    for (const key of Object.keys(ownerEn)) {
+      if (key in guestEn) expect([ownerEn[key], ownerAr[key]], key).toEqual([guestEn[key], guestAr[key]]);
     }
   });
 });
@@ -67,6 +80,7 @@ describe("useI18n", () => {
 describe("language switch", () => {
   it("starts in Arabic right-to-left, toggles and remembers the choice", async () => {
     localStorage.removeItem("smartcafe_lang");
+    window.history.pushState({}, "", "/menu");
     const first = render(<App />);
     expect(document.documentElement).toHaveAttribute("lang", "ar");
     expect(document.documentElement).toHaveAttribute("dir", "rtl");

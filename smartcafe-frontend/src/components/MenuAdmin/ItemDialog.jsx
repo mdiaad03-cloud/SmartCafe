@@ -2,10 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import Modal from "./Modal";
 import NameFields from "./NameFields";
 import DialogActions from "./DialogActions";
+import OptionsEditor from "./OptionsEditor";
+import { toForm, toPayload } from "./options";
 import { initialNames, inputClass, namesPayload, secondaryButton } from "./fields";
 import { useSave } from "./useSave";
-import { addItem, updateItem, uploadImage } from "../../services/menuService";
-import { resolveDrinkImage } from "../../data/drinkImages";
+import { addItem, updateItem, uploadImage } from "../../services/menuAdminService";
+import { getDrinkImage, resolveDrinkImage } from "../../data/drinkImages";
+import DrinkPhoto from "../DrinkPhoto/DrinkPhoto";
 import { preparePhoto } from "../../utils/image";
 import { parsePrice } from "../../utils/price";
 import { useI18n } from "../../i18n";
@@ -16,6 +19,7 @@ function ItemDialog({ item, categories, onClose, onSaved }) {
   const [price, setPrice] = useState(() => (item ? String(item.price) : ""));
   const [categoryId, setCategoryId] = useState(() => String(item?.category?.id ?? ""));
   const [available, setAvailable] = useState(() => item?.available !== false);
+  const [options, setOptions] = useState(() => toForm(item?.options));
   // The saved photo path, and a newly picked photo that still has to be uploaded.
   const [image, setImage] = useState(item?.image || "");
   const [photo, setPhoto] = useState(null);
@@ -30,6 +34,8 @@ function ItemDialog({ item, categories, onClose, onSaved }) {
 
   const preview = photo ? previewUrl : image && resolveDrinkImage({ ...item, image });
   const hasPhoto = Boolean(photo || image);
+  // Without a photo of their own, guests see the bundled one for the English name or a plain cup.
+  const shown = preview || (!hasPhoto && getDrinkImage(names.nameEn));
 
   async function handlePick(event) {
     const file = event.target.files[0];
@@ -69,8 +75,10 @@ function ItemDialog({ item, categories, onClose, onSaved }) {
     const parsed = parsePrice(price);
     const problem = !payloadNames ? "admin.errName" : parsed.error || (!categoryId && "admin.errCategory");
 
-    if (problem) {
-      setError({ key: problem });
+    const parsedOptions = toPayload(options);
+
+    if (problem || parsedOptions.error) {
+      setError({ key: problem || parsedOptions.error });
       return;
     }
 
@@ -83,7 +91,7 @@ function ItemDialog({ item, categories, onClose, onSaved }) {
         url = uploadedRef.current;
       }
 
-      const payload = { ...payloadNames, price: parsed.value, image: url, available, category: { id: Number(categoryId) } };
+      const payload = { ...payloadNames, price: parsed.value, image: url, available, category: { id: Number(categoryId) }, options: parsedOptions.options };
       await (item ? updateItem(item.id, payload) : addItem(payload));
     });
   }
@@ -116,10 +124,12 @@ function ItemDialog({ item, categories, onClose, onSaved }) {
           </select>
         </label>
 
+        <OptionsEditor groups={options} onChange={setOptions} />
+
         <div>
           <p className="text-xs font-semibold text-ink mb-1">{t("admin.photo")}</p>
           <div className="flex flex-wrap items-center gap-2">
-            {preview && <img src={preview} alt={t("admin.photoPreview")} className="w-20 h-20 rounded-xl object-cover bg-cream" />}
+            <DrinkPhoto src={shown || ""} alt={preview ? t("admin.photoPreview") : ""} className="w-20 h-20 rounded-xl shrink-0" />
             <label className={`${secondaryButton} focus-within:ring-2 focus-within:ring-coral`}>
               {t(hasPhoto ? "admin.replacePhoto" : "admin.addPhoto")}
               <input type="file" accept="image/*" onChange={handlePick} aria-label={t("admin.photo")} className="sr-only" />

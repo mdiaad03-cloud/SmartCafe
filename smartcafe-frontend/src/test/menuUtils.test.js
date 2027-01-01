@@ -3,7 +3,7 @@ import { preparePhoto } from "../utils/image";
 import { parsePrice } from "../utils/price";
 import { resolveDrinkImage } from "../data/drinkImages";
 import api from "../services/api";
-import { uploadImage } from "../services/menuService";
+import { uploadImage } from "../services/menuAdminService";
 
 afterEach(() => {
   vi.unstubAllEnvs();

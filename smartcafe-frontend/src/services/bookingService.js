@@ -1,13 +1,13 @@
 import api from "./api";
-import { isAdmin } from "./authService";
-import { isBackendUnavailable } from "../utils/backend";
+import { getCafeSlug, isStaffPath } from "../utils/guestSession";
 
 const STORAGE_KEY = "smartcafe_bookings";
 
 function readLocal() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
+    // "local-" entries came from the old browser-only fallback and never reached a cafe.
+    return (raw ? JSON.parse(raw) : []).filter((b) => !String(b.id).startsWith("local-"));
   } catch {
     return [];
   }
@@ -84,24 +84,17 @@ export function validateBooking(values, now = new Date()) {
   return errors;
 }
 
-// Lists bookings: admins fetch all bookings from the backend; guests see
-// only bookings saved on their own browser.
+// Staff pages list the cafe's bookings; guests see the ones made in this browser for this cafe.
 export async function getBookings(signal) {
-  if (!isAdmin()) {
-    return readLocal();
-  }
-
-  try {
+  if (isStaffPath()) {
     const response = await api.get("/api/bookings", { signal });
     return response.data;
-  } catch (err) {
-    if (isBackendUnavailable(err) && !(signal && signal.aborted)) {
-      return readLocal();
-    }
-    throw err;
   }
+  const slug = getCafeSlug();
+  return readLocal().filter((b) => !b.cafeSlug || b.cafeSlug === slug);
 }
 
+// Resolves only when the server saved the booking.
 export async function createBooking(values, signal) {
   const payload = {
     customerName: values.customerName.trim(),
@@ -110,53 +103,28 @@ export async function createBooking(values, signal) {
     startTime: values.startTime,
     endTime: values.endTime,
     partySize: Number(values.partySize),
-    status: "CONFIRMED",
     cafeTable: values.tableId ? { id: Number(values.tableId) } : null,
   };
 
-  try {
-    const response = await api.post("/api/bookings", payload, { signal });
-    const saved = { ...payload, ...response.data };
-    writeLocal([...readLocal().filter((b) => String(b.id) !== String(saved.id)), saved]);
-    return response.data;
-  } catch (err) {
-    if (!isBackendUnavailable(err)) {
-      throw err;
-    }
-
-    const saved = { ...payload, id: `local-${Date.now()}-${Math.floor(Math.random() * 1000)}`, local: true };
-    writeLocal([...readLocal(), saved]);
-    return saved;
+  const { data } = await api.post("/api/bookings", payload, { signal });
+  if (!data || !data.id) {
+    throw new Error("booking was not saved");
   }
+  const saved = { ...payload, status: "CONFIRMED", ...data, cafeSlug: getCafeSlug() };
+  writeLocal([...readLocal().filter((b) => String(b.id) !== String(saved.id)), saved]);
+  return saved;
 }
 
 export async function cancelBooking(bookingId, signal) {
-  function cancelLocal() {
-    const next = readLocal().map((b) => (String(b.id) === String(bookingId) ? { ...b, status: "CANCELLED" } : b));
-    writeLocal(next);
-    return next.find((b) => String(b.id) === String(bookingId)) || null;
-  }
-
-  if (String(bookingId).startsWith("local-")) {
-    return cancelLocal();
-  }
-
   const stored = readLocal().find((b) => String(b.id) === String(bookingId));
-  const cancelToken = stored && stored.cancelToken ? stored.cancelToken : undefined;
+  const cancelToken = stored?.cancelToken;
 
-  try {
-    const response = await api.put(`/api/bookings/${bookingId}/status`, null, {
-      params: cancelToken ? { status: "CANCELLED", cancelToken } : { status: "CANCELLED" },
-      signal,
-    });
-    if (stored) {
-      cancelLocal();
-    }
-    return response.data;
-  } catch (err) {
-    if (isBackendUnavailable(err)) {
-      return cancelLocal();
-    }
-    throw err;
+  const response = await api.put(`/api/bookings/${bookingId}/status`, null, {
+    params: cancelToken ? { status: "CANCELLED", cancelToken } : { status: "CANCELLED" },
+    signal,
+  });
+  if (stored) {
+    writeLocal(readLocal().map((b) => (String(b.id) === String(bookingId) ? { ...b, status: "CANCELLED" } : b)));
   }
+  return response.data;
 }

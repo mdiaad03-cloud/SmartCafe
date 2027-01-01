@@ -21,12 +21,29 @@ export async function getTableQrCodes(signal) {
 }
 // Creates a new cafe table; the backend generates its QR token (admin).
 export async function addTable(table, signal) {
-  const payload = { number: table.number, seats: table.seats, status: "AVAILABLE" };
+  const payload = { number: table.number, seats: table.seats };
   const response = await api.post("/api/tables/addTable", payload, { signal });
   return response.data;
 }
-// Ends the ACTIVE session of a table and frees it (staff).
-export async function endSession(tableId, signal) {
-  const response = await api.put(`/api/session/end/${tableId}`, null, { signal });
+// Ends the ACTIVE session of a table and frees it (staff). The backend refuses
+// a table with unpaid orders unless force is true.
+export async function endSession(tableId, signal, force = false) {
+  const response = await api.put(`/api/session/end/${tableId}`, null, { signal, params: { force } });
+  return response.data;
+}
+
+export async function updateTable(tableId, table, signal) {
+  const response = await api.put(`/api/tables/${tableId}`, { number: table.number, seats: table.seats }, { signal });
+  return response.data;
+}
+
+// Archives the table.
+export async function deleteTable(tableId, signal) {
+  await api.delete(`/api/tables/${tableId}`, { signal });
+}
+
+// Gives the table a new QR token; the old printed code stops working.
+export async function rotateQr(tableId, signal) {
+  const response = await api.post(`/api/tables/${tableId}/rotate-qr`, null, { signal });
   return response.data;
 }

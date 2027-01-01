@@ -1,69 +1,56 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import QRCode from "qrcode";
-import Button from "../components/ui/Button";
-import { addTable, getTableQrCodes } from "../services/tableService";
+import { getTableQrCodes, rotateQr } from "../services/tableService";
 import { buildTableUrl } from "../utils/qr";
+import { assetUrl } from "../utils/assets";
+import { useDashboard } from "../components/Dashboard/context";
+import { saveSetup } from "../components/Dashboard/Checklist";
+import { errorKey } from "../components/Dashboard/errors";
+import { ConfirmDialog, darkButton, ErrorNote, PageHead, secondaryButton } from "../components/Dashboard/ui";
 import { useI18n } from "../i18n";
+
+// Both languages are printed on every card, whatever the screen's language.
+const INSTRUCTION_AR = "امسح الكود بالكاميرا واطلب من مكانك";
+const INSTRUCTION_EN = "Scan with your camera and order from your seat";
 
 function QrCodesPage() {
   const { t } = useI18n();
+  const { cafe } = useDashboard();
   const [tables, setTables] = useState([]);
   const [status, setStatus] = useState("loading");
-  const [number, setNumber] = useState("");
-  const [seats, setSeats] = useState(4);
-  const [formError, setFormError] = useState(null);
-  const [adding, setAdding] = useState(false);
+  const [target, setTarget] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [notice, setNotice] = useState(false);
 
-  async function loadTables(signal) {
+  const load = useCallback(async (signal) => {
     try {
       setTables(await getTableQrCodes(signal));
-      setStatus("success");
+      setStatus("ready");
     } catch {
-      if (!(signal && signal.aborted)) {
-        setStatus("error");
-      }
+      if (!signal?.aborted) setStatus("error");
     }
-  }
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
-    loadTables(controller.signal);
+    load(controller.signal);
     return () => controller.abort();
-  }, []);
+  }, [load]);
 
-  async function handleAdd(event) {
-    event.preventDefault();
+  function markPrinted() {
+    if (cafe?.slug) saveSetup(cafe.slug, { printed: true });
+  }
 
-    const tableNumber = Number(number);
-    const seatCount = Number(seats);
-
-    if (!Number.isInteger(tableNumber) || tableNumber < 1 || !Number.isInteger(seatCount) || seatCount < 1) {
-      setFormError({ key: "qr.invalid" });
-      return;
-    }
-
-    if (tables.some((table) => table.number === tableNumber)) {
-      setFormError({ key: "qr.exists", vars: { n: tableNumber } });
-      return;
-    }
-
-    setFormError(null);
-    setAdding(true);
-
-    try {
-      await addTable({ number: tableNumber, seats: seatCount });
-      setNumber("");
-      await loadTables();
-    } catch {
-      setFormError({ key: "qr.addFailed" });
-    } finally {
-      setAdding(false);
-    }
+  function handlePrint() {
+    markPrinted();
+    window.print();
   }
 
   async function handleDownload(table) {
+    markPrinted();
     const dataUrl = await QRCode.toDataURL(buildTableUrl(table.qrToken), { width: 600, margin: 2 });
     const link = document.createElement("a");
     link.href = dataUrl;
@@ -71,82 +58,89 @@ function QrCodesPage() {
     link.click();
   }
 
+  async function replace() {
+    setBusy(true);
+    setError(null);
+    try {
+      const updated = await rotateQr(target.id);
+      setTables((list) => list.map((table) => (table.id === updated.id ? { ...table, ...updated } : table)));
+      setTarget(null);
+      setNotice(true);
+    } catch (err) {
+      setError(errorKey(err, "own.qr.actionError"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <div className="container py-10">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-6 print:hidden">
-        <div>
-          <h1 className="font-display text-2xl font-extrabold text-ink">{t("qr.title")}</h1>
-          <p className="text-xs text-muted">{t("qr.subtitle")}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link to="/dashboard" className="inline-flex items-center min-h-[44px] text-sm font-semibold text-coral underline">
-            {t("common.backDashboard")}
-          </Link>
-          <Button variant="dark" onClick={() => window.print()} className="min-h-[44px]">
-            {t("qr.printAll")}
-          </Button>
-        </div>
+    <div>
+      {/* The site header sits outside this page, so it is hidden from here. */}
+      <style>{"@media print { header, footer { display: none !important; } }"}</style>
+      <div className="print:hidden">
+        <PageHead title={t("own.qr.title")} subtitle={t("own.qr.subtitle")}>
+          <Link to="/dashboard/tables" className={secondaryButton}>{t("own.qr.manage")}</Link>
+          <button type="button" onClick={handlePrint} disabled={tables.length === 0} className={darkButton}>
+            {t("own.qr.printAll")}
+          </button>
+        </PageHead>
+        {notice && <p role="status" className="mb-3 rounded-xl bg-mint px-3 py-2 text-sm text-ink">{t("own.qr.rotated")}</p>}
+        {status === "loading" && <p className="text-sm text-muted">{t("own.loading")}</p>}
+        <ErrorNote>{status === "error" && t("own.qr.loadError")}</ErrorNote>
+        {status === "ready" && tables.length === 0 && <p className="text-sm text-muted">{t("own.qr.empty")}</p>}
       </div>
 
-      <form onSubmit={handleAdd} className="flex flex-wrap items-end gap-3 mb-8 print:hidden" aria-label={t("qr.addForm")}>
-        <div>
-          <label htmlFor="table-number" className="block text-xs font-semibold text-ink mb-1">
-            {t("qr.number")}
-          </label>
-          <input
-            id="table-number"
-            type="number"
-            min="1"
-            value={number}
-            onChange={(e) => setNumber(e.target.value)}
-            className="w-32 min-h-[44px] rounded-xl border border-line bg-white px-3 text-sm"
-          />
-        </div>
-        <div>
-          <label htmlFor="table-seats" className="block text-xs font-semibold text-ink mb-1">
-            {t("qr.seats")}
-          </label>
-          <input
-            id="table-seats"
-            type="number"
-            min="1"
-            value={seats}
-            onChange={(e) => setSeats(e.target.value)}
-            className="w-24 min-h-[44px] rounded-xl border border-line bg-white px-3 text-sm"
-          />
-        </div>
-        <Button type="submit" disabled={adding} className="min-h-[44px] disabled:opacity-60">
-          {adding ? t("qr.adding") : t("qr.add")}
-        </Button>
-        {formError && (
-          <p role="alert" className="text-xs text-coral basis-full">
-            {t(formError.key, formError.vars)}
-          </p>
-        )}
-      </form>
-
-      {status === "loading" && <p className="text-sm text-muted">{t("qr.loading")}</p>}
-      {status === "error" && <p className="text-sm text-coral">{t("qr.loadError")}</p>}
-      {status === "success" && tables.length === 0 && <p className="text-sm text-muted">{t("qr.empty")}</p>}
-
-      <ul className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-        {tables.map((table) => (
-          <li key={table.id} className="rounded-2xl border border-line bg-white p-4 text-center break-inside-avoid">
-            <p className="font-display font-extrabold text-ink mb-3">{t("order.table", { n: table.number })}</p>
-            <div className="flex justify-center mb-3">
-              <QRCodeSVG value={buildTableUrl(table.qrToken)} size={140} marginSize={2} title={t("qr.codeTitle", { n: table.number })} />
-            </div>
-            <p className="text-[11px] text-muted mb-2">{t("qr.scanToOrder", { n: table.seats })}</p>
-            <button
-              type="button"
-              onClick={() => handleDownload(table)}
-              className="min-h-[44px] text-xs font-semibold text-coral underline cursor-pointer print:hidden"
-            >
-              {t("qr.download")}
-            </button>
-          </li>
-        ))}
+      <ul className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 gap-4 print:grid-cols-2 print:gap-3">
+        {[...tables]
+          .sort((a, b) => a.number - b.number)
+          .map((table) => (
+            <li key={table.id} className="rounded-[24px] border-2 border-ink bg-white p-5 text-center break-inside-avoid">
+              <div className="flex items-center justify-center gap-2 min-h-10">
+                {cafe?.logo && <img src={assetUrl(cafe.logo)} alt="" className="w-10 h-10 rounded-lg object-cover" />}
+                {cafe && (
+                  <p className="font-display text-base font-extrabold text-ink break-words">
+                    <bdi>{cafe.nameAr || cafe.name}</bdi>
+                  </p>
+                )}
+              </div>
+              <p className="mt-2 font-display text-2xl font-extrabold text-ink">{t("own.orders.table", { n: table.number })}</p>
+              <div className="my-3 flex justify-center">
+                <QRCodeSVG value={buildTableUrl(table.qrToken)} size={190} marginSize={2} title={t("own.qr.codeTitle", { n: table.number })} />
+              </div>
+              <p lang="ar" dir="rtl" className="text-sm font-bold text-ink">{INSTRUCTION_AR}</p>
+              <p lang="en" dir="ltr" className="text-xs text-muted">{INSTRUCTION_EN}</p>
+              <div className="mt-3 flex gap-2 print:hidden">
+                <button type="button" onClick={() => handleDownload(table)} aria-label={t("own.qr.downloadName", { n: table.number })} className={`${secondaryButton} flex-1`}>
+                  {t("own.qr.download")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setNotice(false);
+                    setTarget(table);
+                  }}
+                  aria-label={t("own.qr.rotateName", { n: table.number })}
+                  className={`${secondaryButton} flex-1 !text-coral`}
+                >
+                  {t("own.qr.rotate")}
+                </button>
+              </div>
+            </li>
+          ))}
       </ul>
+
+      {target && (
+        <ConfirmDialog
+          title={t("own.qr.rotateTitle", { n: target.number })}
+          text={t("own.qr.rotateText")}
+          confirmLabel={t("own.qr.rotate")}
+          busy={busy}
+          error={error && t(error)}
+          onClose={() => setTarget(null)}
+          onConfirm={replace}
+        />
+      )}
     </div>
   );
 }

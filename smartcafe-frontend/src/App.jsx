@@ -1,31 +1,22 @@
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Layout from "./layouts/Layout";
+import SiteLayout from "./layouts/SiteLayout";
 import MenuPage from "./pages/MenuPage";
 import OrderPage from "./pages/OrderPage";
+import BillPage from "./pages/BillPage";
 import BookingPage from "./pages/BookingPage";
-import DashboardPage from "./pages/DashboardPage";
-
 import NotFoundPage from "./pages/NotFoundPage";
-import AdminLoginPage from "./pages/AdminLoginPage";
-import AdminRoute from "./components/AdminRoute/AdminRoute";
+import ownerRoutes from "./routes/ownerRoutes";
 import { I18nProvider } from "./i18n";
+import { getCafeSlug, readStoredSession, storeSession } from "./utils/guestSession";
 
-const QrCodesPage = lazy(() => import("./pages/QrCodesPage"));
-const MenuAdminPage = lazy(() => import("./pages/MenuAdminPage"));
-
-const STORAGE_KEY = "smartcafe_session";
 const NAME_KEY = "smartcafe_name";
 
-function readStoredSession() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    const stored = raw ? JSON.parse(raw) : null;
-    // A session saved without a token is stale: the backend would reject it.
-    return stored && stored.sessionToken ? stored : null;
-  } catch {
-    return null;
-  }
+// The old /booking address goes to the current cafe's own page.
+function OldBookingRoute() {
+  const slug = getCafeSlug();
+  return slug ? <Navigate to={`/c/${slug}/booking`} replace /> : <BookingPage />;
 }
 
 function App() {
@@ -38,13 +29,14 @@ function App() {
   const [searchQuery, setSearchQuery] = useState("");
 
   function handleSaveSession(nextSession) {
+    storeSession(nextSession);
     setSession(nextSession);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextSession));
   }
 
   function handleClearSession() {
+    storeSession(null);
     setSession(null);
-    localStorage.removeItem(STORAGE_KEY);
+    setCartCount(0);
   }
 
   function handleSaveCustomerName(name) {
@@ -52,8 +44,6 @@ function App() {
     setCustomerName(trimmed);
     localStorage.setItem(NAME_KEY, trimmed);
   }
-
-  const tableNumber = session ? session.tableNumber : null;
 
   const menuPage = (
     <MenuPage
@@ -72,22 +62,21 @@ function App() {
 
   return (
     <I18nProvider>
-    <BrowserRouter>
-      <Routes>
-        <Route element={<Layout tableNumber={tableNumber} cartCount={cartCount} />}>
-          <Route path="/" element={menuPage} />
-          <Route path="/table/:qrToken" element={menuPage} />
-          <Route path="/order/:orderId" element={<OrderPage />} />
-          <Route path="/booking" element={<BookingPage />} />
-          <Route path="/admin" element={<Navigate to="/dashboard" replace />} />
-          <Route path="/admin/login" element={<AdminLoginPage />} />
-          <Route path="/dashboard" element={<AdminRoute><DashboardPage /></AdminRoute>} />
-          <Route path="/dashboard/qr" element={<AdminRoute><Suspense fallback={null}><QrCodesPage /></Suspense></AdminRoute>} />
-          <Route path="/dashboard/menu" element={<AdminRoute><Suspense fallback={null}><MenuAdminPage /></Suspense></AdminRoute>} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<Layout session={session} cartCount={cartCount} />}>
+            <Route path="/table/:qrToken" element={menuPage} />
+            <Route path="/menu" element={menuPage} />
+            <Route path="/c/:slug" element={menuPage} />
+            <Route path="/c/:slug/booking" element={<BookingPage />} />
+            <Route path="/booking" element={<OldBookingRoute />} />
+            <Route path="/order/:orderId" element={<OrderPage />} />
+            <Route path="/bill" element={<BillPage session={session} />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
+          <Route element={<SiteLayout />}>{ownerRoutes}</Route>
+        </Routes>
+      </BrowserRouter>
     </I18nProvider>
   );
 }

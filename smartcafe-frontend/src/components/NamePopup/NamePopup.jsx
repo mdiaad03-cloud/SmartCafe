@@ -34,13 +34,14 @@ function NamePopup({ isOpen, onSave, onClose }) {
           dir={autoDir(name)}
           onChange={(e) => setName(e.target.value)}
           placeholder={t("name.placeholder")}
-          className="w-full rounded-2xl border border-line bg-cream px-4 py-2.5 text-sm text-ink outline-none focus:border-ink mb-4"
+          maxLength={40}
+          className="w-full min-h-[44px] rounded-2xl border border-line bg-cream px-4 py-2.5 text-sm text-ink outline-none focus:border-ink mb-4"
         />
         <div className="flex items-center justify-end gap-2">
-          <button type="button" onClick={onClose} className="text-xs font-medium text-muted px-3 py-2 cursor-pointer">
+          <button type="button" onClick={onClose} className="min-h-[44px] text-xs font-medium text-muted px-3 py-2 cursor-pointer">
             {t("common.cancel")}
           </button>
-          <Button type="submit" variant="primary" className="px-5 py-2.5 text-xs">
+          <Button type="submit" variant="primary" className="min-h-[44px] px-5 py-2.5 text-xs">
             {t("name.save")}
           </Button>
         </div>

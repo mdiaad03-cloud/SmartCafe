@@ -3,6 +3,7 @@ import Button from "../ui/Button";
 import { addMinutes, validateBooking } from "../../services/bookingService";
 import { useI18n } from "../../i18n";
 import { autoDir } from "../../utils/dir";
+import { dayMonthYear } from "../../utils/date";
 
 const DURATIONS = [
   { minutes: 60, label: "booking.d60" },
@@ -41,8 +42,8 @@ function Field({ id, label, error, children }) {
   );
 }
 
-function BookingForm({ tables = [], onSubmit, submitting = false }) {
-  const { t } = useI18n();
+function BookingForm({ tables = [], onSubmit, submitting = false, disabled = false }) {
+  const { t, lang } = useI18n();
   const [values, setValues] = useState(EMPTY);
   const [errors, setErrors] = useState({});
 
@@ -86,6 +87,9 @@ function BookingForm({ tables = [], onSubmit, submitting = false }) {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Field id="booking-date" label={t("booking.date")} error={errors.bookingDate}>
           <input id="booking-date" type="date" className={inputClass} value={values.bookingDate} onChange={update("bookingDate")} />
+          {lang === "ar" && values.bookingDate && (
+            <bdi dir="ltr" className="block text-xs text-muted mt-1">{dayMonthYear(values.bookingDate)}</bdi>
+          )}
         </Field>
 
         <Field id="booking-time" label={t("booking.start")} error={errors.startTime}>
@@ -124,7 +128,7 @@ function BookingForm({ tables = [], onSubmit, submitting = false }) {
         </Field>
       )}
 
-      <Button type="submit" disabled={submitting} className="w-full min-h-[44px] disabled:opacity-60">
+      <Button type="submit" disabled={submitting || disabled} className="w-full min-h-[44px] disabled:opacity-60">
         {submitting ? t("booking.submitting") : t("booking.submit")}
       </Button>
     </form>

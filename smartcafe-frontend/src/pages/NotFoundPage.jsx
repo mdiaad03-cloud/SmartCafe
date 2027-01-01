@@ -9,7 +9,7 @@ function NotFoundPage() {
       <h1 className="font-display text-3xl font-extrabold text-ink mb-2">{t("notFound.title")}</h1>
       <p className="text-sm text-muted mb-6">{t("notFound.text")}</p>
       <Link
-        to="/"
+        to="/menu"
         className="inline-flex items-center justify-center min-h-[44px] rounded-full bg-coral text-white text-sm font-semibold px-5"
       >
         {t("order.back")}

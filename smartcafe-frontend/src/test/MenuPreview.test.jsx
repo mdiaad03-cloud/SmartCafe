@@ -17,24 +17,22 @@ function showMenu() {
   );
 }
 
-test("shows a read-only menu immediately and replaces it with live prices", async () => {
+test("shows a skeleton, never another cafe's menu, until the live menu arrives", async () => {
   let resolve;
-  getCategories.mockReturnValueOnce(new Promise(done => { resolve = done; }));
+  getCategories.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
   getMenuItems.mockResolvedValueOnce([{ id: 1, name: "Latte", price: 99 }]);
   showMenu();
-  expect(getMenuItems).toHaveBeenCalledTimes(1);
-  expect(screen.getByRole("button", { name: "Add Latte" })).toBeDisabled();
-  expect(screen.getByText("Iced Spanish Latte")).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent("Loading the menu");
+  expect(screen.queryByRole("button", { name: /^Add / })).toBeNull();
   resolve([]);
   expect(await screen.findByText("99")).toBeVisible();
   expect(screen.getByRole("button", { name: "Add Latte" })).toBeEnabled();
-  expect(screen.queryByText("Iced Spanish Latte")).toBeNull();
 });
 
-test("keeps browsing available but prevents ordering when refresh fails", async () => {
+test("offers a retry when the menu can not be loaded", async () => {
   getCategories.mockResolvedValueOnce([]);
   getMenuItems.mockRejectedValueOnce(new Error("offline"));
   showMenu();
   expect(await screen.findByRole("button", { name: "Retry" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "Add Latte" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: /^Add / })).toBeNull();
 });

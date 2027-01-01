@@ -11,6 +11,8 @@ import NameFields from "../components/MenuAdmin/NameFields";
 import ProductCard from "../components/ProductCard/ProductCard";
 import MenuAdminPage from "../pages/MenuAdminPage";
 import { I18nProvider } from "../i18n";
+import { CafeContext } from "../context/cafe";
+import { demoCafe } from "./cafeMock";
 
 vi.mock("../services/menuService", () => ({
   getCategories: vi.fn().mockResolvedValue([]),
@@ -22,7 +24,9 @@ const showNavbar = (props, lang = "en") => {
   return render(
     <I18nProvider>
       <MemoryRouter>
-        <Navbar {...props} />
+        <CafeContext.Provider value={{ cafe: demoCafe, missing: false, closed: false }}>
+          <Navbar {...props} />
+        </CafeContext.Provider>
       </MemoryRouter>
     </I18nProvider>
   );
@@ -30,10 +34,12 @@ const showNavbar = (props, lang = "en") => {
 
 // jsdom has no layout, so these check which parts are shown below the md breakpoint.
 describe("navbar on a phone", () => {
-  it("hides the wordmark but keeps the brand name on the link", () => {
+  it("shows the cafe's name, hidden on a phone but kept on the link", () => {
     showNavbar({});
-    const link = screen.getByRole("link", { name: "smartcafe" });
-    expect(link.querySelector("span.hidden")).toHaveTextContent("smartcafe");
+    const link = screen.getByRole("link", { name: "Demo Beans" });
+    expect(link.querySelector("span.hidden")).toHaveTextContent("Demo Beans");
+    expect(link).toHaveAttribute("href", "/menu");
+    expect(screen.getAllByRole("link", { name: /Book/ })[0]).toHaveAttribute("href", "/c/demo/booking");
   });
 
   it.each([

@@ -14,7 +14,7 @@ import chaiTeaLatte from "../assets/drinks/chai-tea-latte.webp";
 import strawberryRefresher from "../assets/drinks/strawberry-refresher.webp";
 import butterCroissant from "../assets/drinks/butter-croissant.webp";
 import chocolateMuffin from "../assets/drinks/chocolate-muffin.webp";
-import defaultDrink from "../assets/drinks/default-drink.webp";
+import { assetUrl } from "../utils/assets";
 const drinkImages = {
   "iced spanish latte": icedSpanishLatte,
   "iced caramel macchiato": caramelMacchiato,
@@ -41,15 +41,14 @@ const drinkImages = {
 };
 export function getDrinkImage(name) {
   if (!name) {
-    return defaultDrink;
+    return null;
   }
   const key = name.trim().toLowerCase();
-  return drinkImages[key] || defaultDrink;
+  return drinkImages[key] || null;
 }
 export function resolveDrinkImage(item) {
-  // Uploaded photos are served by the backend, which may be on another origin.
   if (item && item.image && item.image.startsWith("/api/")) {
-    return `${(import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "")}${item.image}`;
+    return assetUrl(item.image);
   }
   if (item && item.image && (item.image.startsWith("http") || item.image.startsWith("/"))) {
     return item.image;

@@ -6,14 +6,13 @@ import { MemoryRouter, Routes, Route } from "react-router-dom";
 import App from "../App";
 import OrderPage from "../pages/OrderPage";
 import OrderTracker from "../components/OrderTracker/OrderTracker";
-import DashboardPage from "../pages/DashboardPage";
-import DashboardOrders from "../components/DashboardOrders/DashboardOrders";
-import DashboardTables from "../components/DashboardTables/DashboardTables";
 import ProductCard from "../components/ProductCard/ProductCard";
 import { getCategories, getMenuItems } from "../services/menuService";
-import { getTableByToken, getTables, startSession } from "../services/tableService";
+import { getTableByToken, startSession } from "../services/tableService";
 import { addToCart, getCart } from "../services/cartService";
-import { confirmPayment, createOrder, getOrder, getOrderItems, getOrders, payOrder, updateOrderStatus } from "../services/orderService";
+import { demoCafe } from "./cafeMock";
+import { getCafe } from "../services/guestService";
+import { createOrder, getOrder, getOrders, payOrder } from "../services/orderService";
 
 vi.mock("../services/menuService", () => ({ getCategories: vi.fn(), getMenuItems: vi.fn() }));
 vi.mock("../services/tableService", () => ({
@@ -22,11 +21,11 @@ vi.mock("../services/tableService", () => ({
   getTables: vi.fn(),
   endSession: vi.fn(),
 }));
-vi.mock("../services/cartService", () => ({ getCart: vi.fn(), addToCart: vi.fn(), removeFromCart: vi.fn() }));
+vi.mock("../services/cartService", () => ({ getCart: vi.fn(), addToCart: vi.fn(), removeFromCart: vi.fn(), updateCartItem: vi.fn() }));
+vi.mock("../services/guestService", () => ({ getCafe: vi.fn(), getBill: vi.fn(), callTable: vi.fn() }));
 vi.mock("../services/orderService", () => ({
   getOrder: vi.fn(),
   getOrders: vi.fn(),
-  getOrderItems: vi.fn(),
   payOrder: vi.fn(),
   confirmPayment: vi.fn(),
   updateOrderStatus: vi.fn(),
@@ -45,15 +44,16 @@ const stored = () => JSON.parse(localStorage.getItem("smartcafe_session"));
 const saveSession = (extra) =>
   localStorage.setItem(
     "smartcafe_session",
-    JSON.stringify({ sessionId: 9, tableId: 2, tableNumber: 2, sessionToken: "secret", ...extra })
+    JSON.stringify({ sessionId: 9, tableId: 2, tableNumber: 2, sessionToken: "secret", cafe: demoCafe, ...extra })
   );
 const cartLine = { id: 1, quantity: 2, addedBy: "Mona", menuItem: { id: 1, name: "Latte", price: 100 } };
 
 beforeEach(() => {
   vi.resetAllMocks();
+  getCafe.mockResolvedValue(demoCafe);
   getCategories.mockResolvedValue([]);
   getMenuItems.mockResolvedValue([{ id: 1, name: "Latte", price: 100 }]);
-  window.history.pushState({}, "", "/");
+  window.history.pushState({}, "", "/menu");
 });
 
 afterEach(() => {
@@ -65,7 +65,7 @@ describe("table session", () => {
   it("saves the session token before loading the cart", async () => {
     window.history.pushState({}, "", "/table/tok-12345678");
     getTableByToken.mockResolvedValue({ id: 2, number: 2 });
-    startSession.mockResolvedValue({ id: 9, sessionToken: "secret" });
+    startSession.mockResolvedValue({ id: 9, sessionToken: "secret", cafe: demoCafe });
     let tokenAtCartLoad;
     getCart.mockImplementation(async () => {
       tokenAtCartLoad = stored()?.sessionToken;
@@ -74,7 +74,7 @@ describe("table session", () => {
 
     render(<App />);
 
-    await waitFor(() => expect(getCart).toHaveBeenCalledWith(9));
+    await waitFor(() => expect(getCart).toHaveBeenCalled());
     expect(tokenAtCartLoad).toBe("secret");
     expect(startSession).toHaveBeenCalledWith("tok-12345678");
     expect(stored()).toMatchObject({ sessionId: 9, qrToken: "tok-12345678" });
@@ -139,7 +139,7 @@ describe("table session", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save name" }));
 
     expect(await screen.findByText("Latte is sold out")).toBeInTheDocument();
-    expect(addToCart).toHaveBeenCalledWith(9, 1, 1, "no sugar", "Mona");
+    expect(addToCart).toHaveBeenCalledWith({ menuItemId: 1, quantity: 1, note: "no sugar", addedBy: "Mona", choiceIds: [] });
 
     fireEvent.click(screen.getByRole("button", { name: "Add Latte" }));
     await waitFor(() => expect(screen.queryByText("Latte is sold out")).toBeNull());
@@ -178,6 +178,13 @@ describe("session ended by staff", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add Latte" }));
     await expectCleared();
     expect(screen.queryByText("session is not active")).toBeNull();
+  });
+
+  it("clears the session when createOrder answers 400 session is not active", async () => {
+    createOrder.mockRejectedValue(httpError(400, "session is not active"));
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /send order to the bar/i }));
+    await expectCleared();
   });
 
   it("clears the session when createOrder answers 404 session not found", async () => {
@@ -271,8 +278,8 @@ describe("ProductCard", () => {
 });
 
 describe("OrderPage", () => {
-  const order = { id: 5, status: "PENDING", total: 224, paymentStatus: "UNPAID" };
-  const items = [{ id: 1, quantity: 2, unitPrice: 100, note: "no sugar", menuItem: { name: "Latte" } }];
+  const items = [{ id: 1, name: "Latte", quantity: 2, unitPrice: 100, note: "no sugar", options: [{ name: "Large", price: 10 }] }];
+  const order = { id: 5, number: 3, status: "PENDING", subtotal: 200, serviceAmount: 24, total: 224, paymentStatus: "UNPAID", items };
   const show = () =>
     render(
       <MemoryRouter initialEntries={["/order/5"]}>
@@ -282,9 +289,8 @@ describe("OrderPage", () => {
       </MemoryRouter>
     );
 
-  it("does not add service on top of order.total", async () => {
+  it("shows the server's numbers, the daily number and the options", async () => {
     getOrder.mockResolvedValue(order);
-    getOrderItems.mockResolvedValue(items);
     payOrder.mockResolvedValue({ ...order, paymentStatus: "REQUESTED", paymentMethod: "CASH" });
     show();
 
@@ -292,6 +298,8 @@ describe("OrderPage", () => {
     expect(screen.getByText("24 EGP")).toBeInTheDocument();
     expect(screen.getByText("224 EGP")).toBeInTheDocument();
     expect(screen.queryByText(/251/)).toBeNull();
+    expect(screen.getByRole("heading", { name: "Order #3" })).toBeInTheDocument();
+    expect(screen.getByText("Large")).toBeInTheDocument();
     expect(screen.getByText("no sugar")).toBeInTheDocument();
     expect(getOrder).toHaveBeenCalledWith("5");
     expect(getOrders).not.toHaveBeenCalled();
@@ -319,7 +327,6 @@ describe("OrderPage", () => {
   it("shows a cancelled notice without tracker or payment, and stops polling", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     getOrder.mockResolvedValue({ ...order, status: "CANCELLED" });
-    getOrderItems.mockResolvedValue(items);
     show();
     expect(await screen.findByText("This order was cancelled. Please ask the staff.")).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Order progress" })).toBeNull();
@@ -332,7 +339,6 @@ describe("OrderPage", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     getOrder.mockResolvedValueOnce({ ...order, status: "READY" });
     getOrder.mockResolvedValue({ ...order, status: "DELIVERED", paymentStatus: "PAID" });
-    getOrderItems.mockResolvedValue(items);
     show();
     await screen.findByText("Subtotal");
     await act(() => vi.advanceTimersByTimeAsync(12000));
@@ -345,96 +351,5 @@ describe("OrderPage", () => {
     const steps = screen.getAllByRole("listitem");
     expect(steps[2]).toHaveAttribute("aria-current", "step");
     expect(steps[0]).toHaveAttribute("data-state", "done");
-  });
-});
-
-describe("dashboard payments and cancelling", () => {
-  const base = { total: 100, createdAt: "2030-01-01T10:00:00", tableSession: { cafeTable: { id: 1, number: 1 } } };
-
-  it("shows payment badges and hides actions that no longer apply", () => {
-    render(
-      <DashboardOrders
-        orders={[
-          { ...base, id: 1, status: "PENDING", paymentStatus: null },
-          { ...base, id: 2, status: "PREPARING", paymentStatus: "REQUESTED", paymentMethod: "CASH" },
-          { ...base, id: 3, status: "READY", paymentStatus: "PAID", paymentMethod: "CARD" },
-          { ...base, id: 4, status: "DELIVERED", paymentStatus: "UNPAID" },
-          { ...base, id: 5, status: "CANCELLED" },
-        ]}
-        onStatusChange={() => {}}
-        onConfirmPayment={() => {}}
-      />
-    );
-    expect(screen.getAllByText("Unpaid")).toHaveLength(3);
-    expect(screen.getByText("Wants to pay · Cash")).toBeInTheDocument();
-    expect(screen.getByText("Paid · Card")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Confirm payment" })).toHaveLength(3);
-    expect(screen.getAllByRole("button", { name: "Cancel order" })).toHaveLength(2);
-
-    fireEvent.click(screen.getByRole("button", { name: "Cancelled" }));
-    expect(screen.getAllByRole("listitem")).toHaveLength(1);
-  });
-
-  it("confirms a payment and cancels only after the confirm is accepted", () => {
-    const onStatusChange = vi.fn();
-    const onConfirmPayment = vi.fn();
-    render(
-      <DashboardOrders
-        orders={[{ ...base, id: 7, status: "PENDING" }]}
-        onStatusChange={onStatusChange}
-        onConfirmPayment={onConfirmPayment}
-      />
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Confirm payment" }));
-    expect(onConfirmPayment).toHaveBeenCalledWith(7);
-
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel order" }));
-    expect(onStatusChange).not.toHaveBeenCalled();
-
-    confirm.mockReturnValue(true);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel order" }));
-    expect(onStatusChange).toHaveBeenCalledWith(7, "CANCELLED");
-  });
-
-  it("shows item notes", async () => {
-    getOrderItems.mockResolvedValue([{ id: 1, quantity: 1, note: "extra hot", menuItem: { name: "Latte" } }]);
-    render(<DashboardOrders orders={[{ ...base, id: 7, status: "PENDING" }]} />);
-    fireEvent.click(screen.getByRole("button", { name: "Show items" }));
-    expect(await screen.findByText("extra hot")).toBeInTheDocument();
-  });
-
-  it("wires confirm payment and shows the backend error", async () => {
-    getOrders.mockResolvedValue([{ ...base, id: 7, status: "PENDING" }]);
-    getTables.mockResolvedValue([]);
-    confirmPayment.mockRejectedValueOnce(httpError(400, "Order is cancelled"));
-    confirmPayment.mockResolvedValue({ paymentStatus: "PAID", paymentMethod: "CASH" });
-    updateOrderStatus.mockRejectedValue(httpError(400, "Paid orders cannot be cancelled"));
-    vi.spyOn(window, "confirm").mockReturnValue(true);
-    render(
-      <MemoryRouter>
-        <DashboardPage />
-      </MemoryRouter>
-    );
-
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel order" }));
-    expect(await screen.findByText("Paid orders cannot be cancelled")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Confirm payment" }));
-    expect(await screen.findByText("Order is cancelled")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Confirm payment" }));
-    expect(await screen.findByText("Paid · Cash")).toBeInTheDocument();
-    expect(confirmPayment).toHaveBeenCalledWith(7);
-  });
-
-  it("does not count finished or cancelled orders as open", () => {
-    render(
-      <DashboardTables
-        tables={[{ id: 1, number: 1, seats: 2, status: "OCCUPIED" }]}
-        orders={["PENDING", "READY", "DELIVERED", "CANCELLED"].map((status, id) => ({ ...base, id, status }))}
-      />
-    );
-    expect(screen.getByText("1 open order")).toBeInTheDocument();
   });
 });

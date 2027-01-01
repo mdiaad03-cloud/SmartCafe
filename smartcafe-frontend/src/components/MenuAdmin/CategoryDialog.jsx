@@ -4,7 +4,7 @@ import NameFields from "./NameFields";
 import DialogActions from "./DialogActions";
 import { initialNames, namesPayload } from "./fields";
 import { useSave } from "./useSave";
-import { addCategory, updateCategory } from "../../services/menuService";
+import { addCategory, updateCategory } from "../../services/menuAdminService";
 import { useI18n } from "../../i18n";
 
 function CategoryDialog({ category, onClose, onSaved }) {

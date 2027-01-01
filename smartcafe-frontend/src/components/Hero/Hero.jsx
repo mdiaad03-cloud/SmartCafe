@@ -1,7 +1,9 @@
 import Badge from "../ui/Badge";
 import { useI18n } from "../../i18n";
+import { useCafe } from "../../context/cafe";
 function Hero({ leftDrinkImage, rightDrinkImage }) {
-  const { t } = useI18n();
+  const { t, itemName } = useI18n();
+  const { cafe } = useCafe();
   return (
     <div className="container mt-1 mb-5">
       <div className="relative rounded-[28px] bg-brand px-6 py-4 sm:px-8 sm:py-5 md:px-10 md:py-5 overflow-hidden">
@@ -10,7 +12,7 @@ function Hero({ leftDrinkImage, rightDrinkImage }) {
             {t("hero.badge")}
           </Badge>
           <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold leading-[1.02] rtl:leading-snug tracking-tight text-ink uppercase mb-2">
-            {t("hero.title")}<span className="text-coral">.</span>
+            {cafe ? itemName(cafe) : t("hero.title")}<span className="text-coral">.</span>
           </h1>
           <p className="text-xs sm:text-sm text-ink/80 max-w-md leading-relaxed">
             {t("hero.text")}

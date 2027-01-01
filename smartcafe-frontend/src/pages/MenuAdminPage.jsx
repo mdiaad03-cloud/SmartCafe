@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import Button from "../components/ui/Button";
 import ItemDialog from "../components/MenuAdmin/ItemDialog";
 import CategoryDialog from "../components/MenuAdmin/CategoryDialog";
 import { inputClass, secondaryButton } from "../components/MenuAdmin/fields";
-import { deleteCategory, deleteItem, getCategories, getMenuItems, updateAvailability } from "../services/menuService";
-import { resolveDrinkImage } from "../data/drinkImages";
+import { getCategories, getMenuItems } from "../services/menuService";
+import { deleteCategory, deleteItem, updateAvailability } from "../services/menuAdminService";
+import DrinkPhoto from "../components/DrinkPhoto/DrinkPhoto";
 import { useI18n } from "../i18n";
 import { autoDir } from "../utils/dir";
 
@@ -20,7 +20,7 @@ function ItemRow({ item, busy, onToggle, onEdit, onDelete }) {
   return (
     <li className="py-3 border-t border-dashed border-line">
       <div className="flex items-center gap-3">
-        <img src={resolveDrinkImage(item)} alt="" loading="lazy" className="w-14 h-14 rounded-xl object-cover bg-cream shrink-0" />
+        <DrinkPhoto item={item} loading="lazy" className="w-14 h-14 rounded-xl shrink-0" />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold text-ink break-words">
             <bdi>{name}</bdi>
@@ -173,10 +173,7 @@ function MenuAdminPage() {
   ].filter((group) => !query || group.list.length > 0);
 
   return (
-    <div className="container py-10 pb-28">
-      <Link to="/dashboard" className="inline-flex items-center min-h-[44px] text-sm font-semibold text-coral underline">
-        {t("common.backDashboard")}
-      </Link>
+    <div className="pb-16">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-ink">{t("admin.title")}</h1>
@@ -274,7 +271,7 @@ function MenuAdminPage() {
       {feedback && (
         <p
           role={feedback.type === "error" ? "alert" : "status"}
-          className={`fixed bottom-4 inset-x-4 z-40 mx-auto max-w-sm rounded-2xl border border-line px-4 py-3 text-center text-sm font-semibold text-ink shadow-lg ${
+          className={`fixed bottom-20 md:bottom-4 inset-x-4 z-40 mx-auto max-w-sm rounded-2xl border border-line px-4 py-3 text-center text-sm font-semibold text-ink shadow-lg ${
             feedback.type === "error" ? "bg-pink" : "bg-mint"
           }`}
         >

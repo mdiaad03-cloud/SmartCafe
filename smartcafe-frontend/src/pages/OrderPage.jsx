@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import OrderTracker from "../components/OrderTracker/OrderTracker";
 import PaymentMock from "../components/PaymentMock/PaymentMock";
-import { getOrder, getOrderItems } from "../services/orderService";
-import { resolveDrinkImage } from "../data/drinkImages";
+import OrderLines from "../components/OrderLines/OrderLines";
+import Totals from "../components/OrderLines/Totals";
+import TableActions from "../components/TableActions/TableActions";
+import { getOrder } from "../services/orderService";
+import { useCafe } from "../context/cafe";
+import { readStoredSession } from "../utils/guestSession";
 import { useI18n } from "../i18n";
 
 const POLL_MS = 4000;
-
-const roundMoney = (value) => Math.round(value * 100) / 100;
 
 // Nothing more can change once the order is cancelled, or served and paid.
 function isFinished(order) {
@@ -18,11 +20,13 @@ function isFinished(order) {
   return (order.status === "READY" || order.status === "DELIVERED") && order.paymentStatus === "PAID";
 }
 
+const linkClass = "flex items-center justify-center min-h-[44px] rounded-full text-sm font-medium px-4 transition";
+
 function OrderPage() {
   const { orderId } = useParams();
-  const { t, itemName } = useI18n();
+  const { t } = useI18n();
+  const { cafe } = useCafe();
   const [order, setOrder] = useState(null);
-  const [items, setItems] = useState([]);
   const [status, setStatus] = useState("loading");
   // Counts payment requests so a poll started before one can't undo it.
   const paymentVersion = useRef(0);
@@ -41,17 +45,10 @@ function OrderPage() {
           return;
         }
 
-        const orderItems = await getOrderItems(found.id);
-
-        if (cancelled) {
-          return;
-        }
-
         const stale = version !== paymentVersion.current;
         if (!stale) {
           setOrder(found);
         }
-        setItems(orderItems);
         setStatus("ready");
 
         if (stale || !isFinished(found)) {
@@ -86,22 +83,11 @@ function OrderPage() {
     return <div className="container py-16 text-sm text-muted">{t("order.loading")}</div>;
   }
 
-  if (status === "not-found") {
+  if (status === "not-found" || status === "forbidden") {
     return (
       <div className="container py-16 text-center">
-        <p className="text-sm text-coral mb-4">{t("order.notFound", { n: orderId })}</p>
-        <Link to="/" className="inline-flex items-center min-h-[44px] text-sm font-semibold text-coral underline">
-          {t("order.back")}
-        </Link>
-      </div>
-    );
-  }
-
-  if (status === "forbidden") {
-    return (
-      <div className="container py-16 text-center">
-        <p className="text-sm text-coral mb-4">{t("order.forbidden")}</p>
-        <Link to="/" className="inline-flex items-center min-h-[44px] text-sm font-semibold text-coral underline">
+        <p className="text-sm text-coral mb-4">{status === "forbidden" ? t("order.forbidden") : t("order.notFound", { n: orderId })}</p>
+        <Link to="/menu" className="inline-flex items-center min-h-[44px] text-sm font-semibold text-coral underline">
           {t("order.back")}
         </Link>
       </div>
@@ -112,85 +98,59 @@ function OrderPage() {
     return <div className="container py-16 text-sm text-coral">{t("order.loadError")}</div>;
   }
 
-  // order.total already includes the service charge.
-  const subtotal = roundMoney(items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0));
-  const total = order.total;
-  const service = roundMoney(total - subtotal);
   const cancelled = order.status === "CANCELLED";
 
   function handlePaymentRequested(updated) {
     paymentVersion.current += 1;
     setOrder((prev) => ({ ...prev, ...updated }));
   }
-  const tableNumber = order.tableSession && order.tableSession.cafeTable ? order.tableSession.cafeTable.number : null;
 
   return (
-    <div className="container py-10 flex justify-center">
-      <div className="w-full max-w-lg rounded-[28px] bg-white border border-line p-6 shadow-sm space-y-6">
+    <div className="container max-sm:!px-4 py-8 flex justify-center">
+      <div className="w-full max-w-lg rounded-[28px] bg-white border border-line p-5 sm:p-6 shadow-sm space-y-6">
         <div className="text-center">
-          <h1 className="font-display text-2xl font-extrabold text-ink">{t("order.title", { n: order.id })}</h1>
-          {tableNumber ? <p className="text-xs text-muted mt-1">{t("order.table", { n: tableNumber })}</p> : null}
+          <h1 className="font-display text-2xl font-extrabold text-ink">{t("order.title", { n: order.number })}</h1>
+          {order.tableNumber ? <p className="text-xs text-muted mt-1">{t("order.table", { n: order.tableNumber })}</p> : null}
         </div>
 
         {cancelled ? (
-          <p role="status" className="rounded-2xl bg-peach p-4 text-center text-sm font-semibold text-ink">
-            {t("order.cancelled")}
-          </p>
+          <div role="status" className="rounded-2xl bg-peach p-4 text-center text-sm font-semibold text-ink">
+            <p>{t("order.cancelled")}</p>
+            {order.cancelReason && (
+              <p dir="auto" className="text-xs font-normal mt-1">{t("order.cancelReason", { reason: order.cancelReason })}</p>
+            )}
+          </div>
         ) : (
           <OrderTracker status={order.status} />
         )}
 
         <div>
           <h2 className="font-display text-base font-bold text-ink mb-2">{t("order.items")}</h2>
-          <ul className="space-y-2">
-            {items.map((item) => (
-              <li key={item.id} className="flex items-center justify-between gap-3 text-sm">
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <img src={resolveDrinkImage(item.menuItem)} alt="" className="w-9 h-9 rounded-lg object-cover bg-cream shrink-0" />
-                  <span className="min-w-0">
-                    <span className="block truncate text-ink">
-                      {itemName(item.menuItem)} <span className="text-muted">{t("common.qty", { n: item.quantity })}</span>
-                    </span>
-                    {item.note && <span dir="auto" className="block text-[11px] text-muted break-words">{item.note}</span>}
-                  </span>
-                </span>
-                <span className="font-semibold text-ink shrink-0">{item.quantity * item.unitPrice} {t("common.egp")}</span>
-              </li>
-            ))}
-          </ul>
-
-          <div className="mt-3 pt-3 border-t border-line space-y-1">
-            <div className="flex justify-between text-xs text-muted">
-              <span>{t("cart.subtotal")}</span>
-              <span>{subtotal} {t("common.egp")}</span>
-            </div>
-            <div className="flex justify-between text-xs text-muted">
-              <span>{t("cart.service")}</span>
-              <span>{service} {t("common.egp")}</span>
-            </div>
-            <div className="flex justify-between font-display text-base font-extrabold text-ink">
-              <span>{t("cart.total")}</span>
-              <span>{total} {t("common.egp")}</span>
-            </div>
-          </div>
+          <OrderLines items={order.items} />
+          <Totals subtotal={order.subtotal} service={order.serviceAmount} total={order.total} />
         </div>
 
         {!cancelled && (
           <PaymentMock
             orderId={order.id}
-            amount={total}
+            amount={order.total}
             paymentStatus={order.paymentStatus}
             paymentMethod={order.paymentMethod}
+            instapayHandle={cafe?.instapayHandle}
             onRequested={handlePaymentRequested}
           />
         )}
 
-        <Link
-          to="/"
-          className="flex items-center justify-center min-h-[44px] rounded-full bg-ink text-white text-sm font-medium px-4 hover:opacity-90 transition"
-        >
-          {t("order.back")}
-        </Link>
+        <TableActions sessionToken={readStoredSession()?.sessionToken} />
+
+        <div className="space-y-2">
+          <Link to="/bill" className={`${linkClass} border border-line text-ink`}>
+            {t("cart.toBill")}
+          </Link>
+          <Link to="/menu" className={`${linkClass} bg-ink text-white hover:opacity-90`}>
+            {t("order.back")}
+          </Link>
+        </div>
       </div>
     </div>
   );

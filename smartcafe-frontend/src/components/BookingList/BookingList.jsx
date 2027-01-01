@@ -1,4 +1,5 @@
 import { useI18n } from "../../i18n";
+import { dayMonthYear } from "../../utils/date";
 const STATUS_STYLE = {
   CONFIRMED: "bg-mint text-ink",
   CANCELLED: "bg-pink text-ink",
@@ -9,7 +10,7 @@ function sortBookings(bookings) {
 }
 
 function BookingList({ bookings = [], onCancel }) {
-  const { t, label } = useI18n();
+  const { t, label, lang } = useI18n();
 
   if (bookings.length === 0) {
     return <p className="text-sm text-muted">{t("booking.empty")}</p>;
@@ -29,7 +30,7 @@ function BookingList({ bookings = [], onCancel }) {
               <div className="min-w-0">
                 <p dir="auto" className="font-display font-bold text-ink truncate">{booking.customerName}</p>
                 <p className="text-xs text-muted mt-0.5">
-                  <bdi dir="ltr">{booking.bookingDate}</bdi> ·{" "}
+                  <bdi dir="ltr">{lang === "ar" ? dayMonthYear(booking.bookingDate) : booking.bookingDate}</bdi> ·{" "}
                   <bdi dir="ltr">
                     {String(booking.startTime).slice(0, 5)}–{String(booking.endTime).slice(0, 5)}
                   </bdi>

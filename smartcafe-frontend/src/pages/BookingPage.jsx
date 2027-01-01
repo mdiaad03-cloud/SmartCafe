@@ -3,22 +3,28 @@ import BookingForm from "../components/BookingForm/BookingForm";
 import BookingList from "../components/BookingList/BookingList";
 import { cancelBooking, createBooking, getBookings } from "../services/bookingService";
 import { getTables } from "../services/tableService";
+import { useCafe } from "../context/cafe";
 import { useI18n } from "../i18n";
 
 function BookingPage() {
-  const { t } = useI18n();
+  const { t, errorText } = useI18n();
+  const { cafe, missing, closed } = useCafe();
   const [bookings, setBookings] = useState([]);
   const [tables, setTables] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState(null);
+  const disabled = cafe?.bookingEnabled === false;
 
   useEffect(() => {
     const controller = new AbortController();
 
     async function load() {
       try {
-        setBookings(await getBookings(controller.signal));
+        const found = await getBookings(controller.signal);
+        if (!controller.signal.aborted) {
+          setBookings(found);
+        }
       } catch {
         if (!controller.signal.aborted) {
           setMessage({ type: "error", key: "error.loadBookings" });
@@ -31,7 +37,10 @@ function BookingPage() {
 
       // The table picker is optional, so a failure here is silent.
       try {
-        setTables(await getTables(controller.signal));
+        const found = await getTables(controller.signal);
+        if (!controller.signal.aborted) {
+          setTables(found);
+        }
       } catch {
         // ignore
       }
@@ -40,7 +49,7 @@ function BookingPage() {
     load();
 
     return () => controller.abort();
-  }, []);
+  }, [cafe?.slug]);
 
   async function handleSubmit(values) {
     setSubmitting(true);
@@ -49,13 +58,10 @@ function BookingPage() {
     try {
       const saved = await createBooking(values);
       setBookings((prev) => [...prev, saved]);
-      setMessage({
-        type: "success",
-        key: saved.local ? "booking.successLocal" : "booking.success",
-      });
+      setMessage({ type: "success", key: "booking.success" });
       return true;
-    } catch {
-      setMessage({ type: "error", key: "booking.failed" });
+    } catch (err) {
+      setMessage({ type: "error", key: "booking.failed", raw: err?.response?.data?.error });
       return false;
     } finally {
       setSubmitting(false);
@@ -84,11 +90,17 @@ function BookingPage() {
             role={message.type === "error" ? "alert" : "status"}
             className={`mb-4 rounded-xl px-3 py-2 text-xs ${message.type === "error" ? "bg-pink text-ink" : "bg-mint text-ink"}`}
           >
-            {t(message.key)}
+            {message.type === "error" ? errorText(message.raw, message.key) : t(message.key)}
           </p>
         )}
 
-        <BookingForm tables={tables} onSubmit={handleSubmit} submitting={submitting} />
+        {missing ? (
+          <p className="text-sm text-muted">{t("booking.noCafe")}</p>
+        ) : disabled ? (
+          <p role="status" className="rounded-xl bg-sand px-3 py-3 text-sm text-ink">{t("booking.disabled")}</p>
+        ) : (
+          <BookingForm tables={tables} onSubmit={handleSubmit} submitting={submitting} disabled={closed} />
+        )}
       </section>
 
       <section>

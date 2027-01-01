@@ -13,6 +13,7 @@ function MenuSection({
   menuItems,
   errorMessage,
   onAddToCart,
+  readOnly,
 }) {
   const { t } = useI18n();
   const searchInputRef = useRef(null);
@@ -38,13 +39,13 @@ function MenuSection({
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder={t("menu.searchPlaceholder")}
           aria-label={t("menu.search")}
-          className="rounded-full bg-white border border-line px-4 py-2 text-xs text-ink outline-none focus:border-ink w-full sm:w-48 shrink-0"
+          className="min-h-[44px] rounded-full bg-white border border-line px-4 py-2 text-xs text-ink outline-none focus:border-ink w-full sm:w-48 shrink-0"
         />
       </div>
       {errorMessage && (
-        <p className="text-xs text-coral mb-4">{errorMessage}</p>
+        <p role="alert" className="text-xs text-coral mb-4">{errorMessage}</p>
       )}
-      <MenuGrid menuItems={filteredDrinks} onAddToCart={onAddToCart} />
+      <MenuGrid menuItems={filteredDrinks} onAddToCart={onAddToCart} readOnly={readOnly} />
     </Section>
   );
 }
