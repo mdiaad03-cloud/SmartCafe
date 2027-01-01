@@ -10,6 +10,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import com.jayway.jsonpath.JsonPath;
 import com.smartcafe.smartcafe.model.CafeTable;
 import com.smartcafe.smartcafe.model.Category;
 import com.smartcafe.smartcafe.model.MenuItem;
@@ -54,15 +55,17 @@ public class OrderEndpointsIntegrationTest {
         latte.setAvailable(true);
         latte.setCategory(category);
         latte=menuItemRepository.save(latte);
-        String sessionResponse=mockMvc.perform(post("/api/session/start/"+table.getId()))
+        String sessionResponse=mockMvc.perform(post("/api/session/start/"+table.getQrToken()))
             .andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
         String sessionId=sessionResponse.replaceAll(".*\"id\":(\\d+).*", "$1");
+        String sessionToken=JsonPath.read(sessionResponse, "$.sessionToken");
         mockMvc.perform(post("/api/cart/add/"+sessionId+"/"+latte.getId())
+                .header("X-Session-Token", sessionToken)
                 .param("quantity", "2")
                 .param("addedBy", "Ahmed"))
             .andExpect(status().isOk());
-        String orderResponse=mockMvc.perform(post("/api/orders/create/"+table.getId()))
+        String orderResponse=mockMvc.perform(post("/api/orders/create/"+table.getId()).header("X-Session-Token", sessionToken))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("PENDING"))
             .andExpect(jsonPath("$.createdAt", endsWith("Z")))
@@ -71,7 +74,7 @@ public class OrderEndpointsIntegrationTest {
         mockMvc.perform(get("/api/orders"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(1))));
-        mockMvc.perform(get("/api/orders/"+orderId+"/items"))
+        mockMvc.perform(get("/api/orders/"+orderId+"/items").header("X-Session-Token", sessionToken))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$", hasSize(1)))
             .andExpect(jsonPath("$[0].quantity").value(2))

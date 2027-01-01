@@ -14,8 +14,10 @@ import org.springframework.web.context.WebApplicationContext;
 import com.jayway.jsonpath.JsonPath;
 import com.smartcafe.smartcafe.model.CafeTable;
 import com.smartcafe.smartcafe.model.Order;
+import com.smartcafe.smartcafe.model.TableSession;
 import com.smartcafe.smartcafe.repository.CafeTableRepository;
 import com.smartcafe.smartcafe.repository.OrderRepository;
+import com.smartcafe.smartcafe.repository.TableSessionRepository;
 import java.util.List;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -35,6 +37,8 @@ public class BookingAndPaymentIntegrationTest {
     private CafeTableRepository cafeTableRepository;
     @Autowired
     private OrderRepository orderRepository;
+    @Autowired
+    private TableSessionRepository tableSessionRepository;
     private MockMvc mockMvc;
     @BeforeEach
     void setup(){
@@ -66,15 +70,25 @@ public class BookingAndPaymentIntegrationTest {
                 .param("cancelToken", cancelToken))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("CANCELLED"));
+        TableSession session=new TableSession();
+        session.setCafeTable(table);
+        session.setStatus("ACTIVE");
+        session=tableSessionRepository.save(session);
         Order order=new Order();
+        order.setTableSession(session);
         order.setTotal(150.0);
         order.setStatus("PENDING");
         order=orderRepository.save(order);
         mockMvc.perform(post("/api/orders/"+order.getId()+"/pay")
-                .param("method", "InstaPay"))
+                .header("X-Session-Token", session.getAccessToken())
+                .param("method", "WALLET"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.paymentStatus").value("REQUESTED"))
+            .andExpect(jsonPath("$.paymentMethod").value("WALLET"));
+        mockMvc.perform(put("/api/orders/"+order.getId()+"/confirm-payment"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.paymentStatus").value("PAID"))
-            .andExpect(jsonPath("$.paymentMethod").value("InstaPay"));
+            .andExpect(jsonPath("$.paymentMethod").value("WALLET"));
     }
 
     @Test

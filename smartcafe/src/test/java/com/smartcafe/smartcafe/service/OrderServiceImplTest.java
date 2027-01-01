@@ -28,6 +28,8 @@ public class OrderServiceImplTest {
     private OrderItemRepository orderItemRepository;
     @Mock
     private CartItemRepository cartItemRepository;
+    @Mock
+    private TableSessionService tableSessionService;
     @InjectMocks
     private OrderServiceImpl orderService;
     @Test
@@ -38,11 +40,14 @@ public class OrderServiceImplTest {
         MenuItem latte=new MenuItem();
         latte.setId(1);
         latte.setPrice(45.5);
+        latte.setAvailable(true);
         MenuItem tea=new MenuItem();
         tea.setId(2);
         tea.setPrice(20.0);
+        tea.setAvailable(true);
         CartItem item1=new CartItem();
         item1.setQuantity(2);
+        item1.setNote("no sugar");
         item1.setMenuItem(latte);
         item1.setTableSession(tableSession);
         CartItem item2=new CartItem();
@@ -53,7 +58,8 @@ public class OrderServiceImplTest {
         when(tableSessionRepository.findByCafeTableIdAndStatus(1, "ACTIVE")).thenReturn(Optional.of(tableSession));
         when(cartItemRepository.findByTableSessionId(10)).thenReturn(cartItems);
         when(orderRepository.save(any(Order.class))).thenAnswer(inv->inv.getArgument(0));
-        Order result=orderService.createOrder(1);
+        Order result=orderService.createOrder(1, "token");
+        verify(tableSessionService).checkSessionAccess(tableSession, "token");
         assertEquals("PENDING", result.getStatus());
         assertEquals(124.0, result.getTotal(), 0.001);
         assertNotNull(result.getCreatedAt());
@@ -63,6 +69,7 @@ public class OrderServiceImplTest {
         List<OrderItem> savedItems=captor.getAllValues();
         assertEquals(2, savedItems.get(0).getQuantity());
         assertEquals(45.5, savedItems.get(0).getUnitPrice());
+        assertEquals("no sugar", savedItems.get(0).getNote());
         assertEquals(1, savedItems.get(1).getQuantity());
         assertEquals(20.0, savedItems.get(1).getUnitPrice());
         verify(cartItemRepository).deleteAll(cartItems);
@@ -73,7 +80,7 @@ public class OrderServiceImplTest {
         tableSession.setId(10);
         when(tableSessionRepository.findByCafeTableIdAndStatus(1, "ACTIVE")).thenReturn(Optional.of(tableSession));
         when(cartItemRepository.findByTableSessionId(10)).thenReturn(List.of());
-        RuntimeException ex=assertThrows(RuntimeException.class, ()->orderService.createOrder(1));
+        RuntimeException ex=assertThrows(RuntimeException.class, ()->orderService.createOrder(1, "token"));
         assertEquals("cart is empty", ex.getMessage());
         verify(orderRepository, never()).save(any());
         verify(cartItemRepository, never()).deleteAll(any());
@@ -81,6 +88,6 @@ public class OrderServiceImplTest {
     @Test
     void createOrder_throws_whenNoActiveSession(){
         when(tableSessionRepository.findByCafeTableIdAndStatus(1, "ACTIVE")).thenReturn(Optional.empty());
-        assertThrows(RuntimeException.class, ()->orderService.createOrder(1));
+        assertThrows(RuntimeException.class, ()->orderService.createOrder(1, "token"));
     }
 }

@@ -1,4 +1,5 @@
 package com.smartcafe.smartcafe.model;
+import org.hibernate.annotations.Nationalized;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -19,7 +20,9 @@ public class CartItem {
     @GeneratedValue (strategy = GenerationType.IDENTITY)
     private Integer id;
     private int quantity ;
+    @Nationalized
     private String note;
+    @Nationalized
     private String addedBy;
     @ManyToOne 
     @JoinColumn (name="session_id")

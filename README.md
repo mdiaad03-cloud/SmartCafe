@@ -11,7 +11,7 @@
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-v4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![SQL Server](https://img.shields.io/badge/SQL%20Server-Database-CC2927?style=for-the-badge&logo=microsoftsqlserver&logoColor=white)](https://www.microsoft.com/en-us/sql-server)
 [![Vitest](https://img.shields.io/badge/Vitest-39%2F39%20Passing-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)](https://vitest.dev/)
-[![JUnit 5](https://img.shields.io/badge/Maven%20Tests-26%2F26%20Passing-25A162?style=for-the-badge&logo=junit5&logoColor=white)](https://junit.org/junit5/)
+[![JUnit 5](https://img.shields.io/badge/Maven%20Tests-55%2F55%20Passing-25A162?style=for-the-badge&logo=junit5&logoColor=white)](https://junit.org/junit5/)
 
 **A full-stack cafe ordering & operations platform where guests scan a physical table QR code, order together in a real-time shared table cart, pay digitally, and track kitchen prep — paired with a JWT-protected Barista Dashboard, Table Reservations, and printable QR generator.**
 
@@ -72,8 +72,8 @@ sequenceDiagram
     Scanner-->>App: Decode /table/{qrToken}
     App->>API: GET /api/tables/{qrToken}
     API-->>App: CafeTable (404 JSON if invalid token)
-    App->>API: POST /api/session/start/{tableId}
-    API-->>App: Active TableSession ID
+    App->>API: POST /api/session/start/{qrToken}
+    API-->>App: Active TableSession ID + sessionToken (sent back as X-Session-Token)
 
     loop Multiple guests on same table (3s sync)
         Guest->>App: Enter name once & tap "+" on menu items
@@ -86,10 +86,11 @@ sequenceDiagram
     Guest->>App: Click "Send order to the bar →"
     App->>API: POST /api/orders/create/{tableId}
     API-->>App: Order #id (PENDING, UNPAID, total with 12%)
-    Guest->>App: Select InstaPay / Vodafone Cash / Card / Apple Pay
-    App->>API: POST /api/orders/{orderId}/pay?method=...
-    Barista->>API: PUT /api/orders/{orderId}/status?status=PREPARING|READY|DELIVERED
-    App->>API: GET /api/orders (3s live status polling)
+    Guest->>App: Choose Cash / Card / Wallet
+    App->>API: POST /api/orders/{orderId}/pay?method=CASH|CARD|WALLET (REQUESTED)
+    Barista->>API: PUT /api/orders/{orderId}/confirm-payment (PAID)
+    Barista->>API: PUT /api/orders/{orderId}/status?status=PREPARING|READY|DELIVERED|CANCELLED
+    App->>API: GET /api/orders/{orderId} (3s live status polling)
 ```
 
 ---
@@ -125,7 +126,7 @@ sequenceDiagram
 | 👥 **Collaborative Table Sessions** | Every guest scanning the same table QR joins the shared active `TableSession`. Items appear grouped by `addedBy` with live 3-second polling across devices. |
 | 🧮 **12% Service Charge Parity** | Frontend (`src/utils/pricing.js`) and backend (`OrderServiceImpl.createOrder`) use the exact same rounded 12% formula (`Math.round(subtotal * 0.12)`) so cart, order, and payment totals always match. |
 | 🏷️ **Multi-Category Menu & Search** | Top category pills (`All`, `Drinks`, `Espresso & Coffee`, `Iced Coffee`, `Frappuccino`, `Matcha & Tea`, `Refreshers`, `Bakery`) paired with instant text filtering. |
-| 💳 **Multi-Method Checkout** | Supports **InstaPay**, **Vodafone Cash**, **Card**, and **Apple Pay** mock checkout on `/order/:orderId`, updating `paymentStatus` to `PAID` and storing `paymentMethod`. |
+| 💳 **Multi-Method Checkout** | Guests request payment by **Cash**, **Card**, or **Wallet** on `/order/:orderId` (`paymentStatus` becomes `REQUESTED`, storing `paymentMethod`); staff confirm it to mark the order `PAID`. |
 | 📅 **Smart Table Reservations** | Guests query conflict-free tables by date, time window, and party size (`/booking`), confirm reservations (`CONFIRMED`), or cancel existing bookings (`CANCELLED`). |
 | 🛡️ **Clean 4xx API Error Handling** | Global `@RestControllerAdvice` (`GlobalExceptionHandler`) returns structured JSON `404` / `400` responses instead of raw `500` server errors on bad QR tokens or invalid inputs. |
 | 📱 **Responsive Touch UI** | `44px` minimum tap targets in navigation, constrained card photo heights on portrait tablets, zero horizontal overflow, and sticky mobile bottom cart drawer (`CartBottomBar`). |
@@ -234,33 +235,45 @@ Base URL: `http://localhost:8080`
 ### Menu & Categories
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/api/category/getAllCategories` | Retrieve all menu categories |
-| `POST` | `/api/category/addCategory` | Create a new menu category (`ROLE_ADMIN`) |
-| `GET` | `/api/item/getAllCategories` | Retrieve all menu items with category metadata |
+| `GET` | `/api/category/getAllCategories` | Retrieve all non-archived menu categories |
+| `POST` | `/api/category/addCategory` | Create a new menu category (`ROLE_ADMIN`, `{ "name", "nameAr" }`) |
+| `PUT` | `/api/category/updateCategory/{id}` | Rename a category (`ROLE_ADMIN`) |
+| `DELETE` | `/api/category/deleteCategory/{id}` | Archive an empty category (`ROLE_ADMIN`) |
+| `GET` | `/api/item/getAllCategories` | Retrieve all non-archived menu items with category metadata |
 | `GET` | `/api/item/category/{categoryid}` | Filter menu items by category ID |
-| `POST` | `/api/item/addnewItem` | Create a new menu item (`ROLE_ADMIN`) |
+| `POST` | `/api/item/addnewItem` | Create a new menu item (`ROLE_ADMIN`, `{ "name", "nameAr", "price", "image", "available", "category": { "id" } }`) |
+| `PUT` | `/api/item/updateItem/{id}` | Full update of a menu item, same body (`ROLE_ADMIN`) |
+| `PUT` | `/api/item/updateAvailability/{id}` | Mark available or sold out (`ROLE_ADMIN`, `?available=true\|false`) |
+| `DELETE` | `/api/item/deleteItem/{id}` | Archive a menu item, kept in past orders (`ROLE_ADMIN`) |
+| `POST` | `/api/item/uploadImage` | Upload a JPEG, PNG or WebP photo up to 500 KB (`ROLE_ADMIN`, multipart `file`, returns `url`) |
+| `GET` | `/api/item/image/{id}` | Serve an uploaded photo |
 
 ### Tables & Live Sessions
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/api/tables` | List all cafe tables and statuses |
+| `GET` | `/api/tables` | List all cafe tables and statuses (without `qrToken`) |
+| `GET` | `/api/tables/qr-codes` | List tables with their `qrToken` for printing (`ROLE_ADMIN`) |
 | `GET` | `/api/tables/{qrToken}` | Resolve table by UUID QR token (`404` JSON if invalid) |
 | `POST` | `/api/tables/addTable` | Add a new table (`ROLE_ADMIN`, auto-generates UUID `qrToken`) |
-| `POST` | `/api/session/start/{tableId}` | Start or reuse an `ACTIVE` session for a table |
+| `POST` | `/api/session/start/{qrToken}` | Start or reuse an `ACTIVE` session for a table (returns `sessionToken`) |
 | `PUT` | `/api/session/end/{tableId}` | End the active session and free the table (`ROLE_ADMIN`) |
-| `GET` | `/api/session/active/{tableId}` | Get currently active session for a table |
+| `GET` | `/api/session/active/{tableId}` | Get currently active session for a table (`ROLE_ADMIN`) |
 
 ### Shared Cart, Orders & Payments
+Guest endpoints require the table's `sessionToken` in the `X-Session-Token` header (`403` otherwise); `ROLE_ADMIN` bypasses it.
+
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
 | `GET` | `/api/cart/{sessionId}` | List all shared cart items in a session |
 | `POST` | `/api/cart/add/{sessionId}/{menuItemId}` | Add item (`?quantity=&addedBy=&note=`) |
 | `DELETE` | `/api/cart/remove/{itemId}` | Remove item from shared cart |
 | `POST` | `/api/orders/create/{tableId}` | Convert active cart to order (`total = subtotal + 12% service`) |
-| `GET` | `/api/orders` | List all orders for the barista dashboard |
+| `GET` | `/api/orders` | List all orders for the barista dashboard (`ROLE_ADMIN`) |
+| `GET` | `/api/orders/{orderId}` | Fetch a specific order |
 | `GET` | `/api/orders/{orderId}/items` | Fetch line items for a specific order |
-| `PUT` | `/api/orders/{orderId}/status` | Update status (`ROLE_ADMIN`, `?status=PENDING\|PREPARING\|READY\|DELIVERED`) |
-| `POST` | `/api/orders/{orderId}/pay` | Mark order paid (`?method=InstaPay\|Vodafone Cash\|Card\|Apple Pay`) |
+| `PUT` | `/api/orders/{orderId}/status` | Update status (`ROLE_ADMIN`, `?status=PENDING\|PREPARING\|READY\|DELIVERED\|CANCELLED`) |
+| `POST` | `/api/orders/{orderId}/pay` | Request payment (`?method=CASH\|CARD\|WALLET`, sets `REQUESTED`) |
+| `PUT` | `/api/orders/{orderId}/confirm-payment` | Mark order `PAID` (`ROLE_ADMIN`, optional `?method=`) |
 
 ### Table Bookings
 | Method | Endpoint | Description |
@@ -412,14 +425,14 @@ The barista dashboard and admin actions (adding categories, menu items and table
 
 ## 🧪 Testing & Verification
 
-### Backend — `26 / 26` Passing (Maven Surefire + H2)
+### Backend — `55 / 55` Passing (Maven Surefire + H2)
 ```powershell
 cd smartcafe
 .\mvnw.cmd test
 ```
 | Suite | Scope | Passed |
 | :--- | :--- | :---: |
-| `TableSessionServiceImpTest` | Start, reuse active, not-found, end session | 4 / 4 |
+| `TableSessionServiceImpTest` | Start, reuse active, token for old session, not-found, end session | 5 / 5 |
 | `CartItemServiceImplTest` | Active/ended session guard, get cart, remove item | 4 / 4 |
 | `OrderServiceImplTest` | Order creation with 12% fee, cart clear, guards | 3 / 3 |
 | `OrderServiceCafeMethodsTest` | Order list, items lookup, valid/invalid status updates | 4 / 4 |
@@ -427,7 +440,9 @@ cd smartcafe
 | `SmartCafeFlowIntegrationTest` | Full E2E flow via H2 (`session → cart → order → clear`) | 1 / 1 |
 | `OrderEndpointsIntegrationTest` | Orders & status update endpoints via MockMvc | 1 / 1 |
 | `BookingAndPaymentIntegrationTest` | Tables, bookings (incl. phone masking & status cancel), mock payment & bad QR 4xx | 2 / 2 |
-| `ProdDataSeederTest` | `prod` profile automatic seeding (7 categories, 21 items, 4 tables) | 1 / 1 |
+| `GuestAccessSecurityIntegrationTest` | Real security filters: guest token access, admin-only endpoints, no token leaks, cart/payment/cancel rules | 14 / 14 |
+| `MenuManagementIntegrationTest` | Menu admin endpoints: access, validation, archiving, Arabic names, image upload | 12 / 12 |
+| `ProdDataSeederTest` | `prod` profile automatic seeding (7 categories, 21 items, 4 tables), Arabic names & backfill | 3 / 3 |
 | `SmartcafeApplicationTests` | Spring context load check (H2) | 1 / 1 |
 
 ### Frontend — `39 / 39` Passing (Vitest), Build & Lint Clean

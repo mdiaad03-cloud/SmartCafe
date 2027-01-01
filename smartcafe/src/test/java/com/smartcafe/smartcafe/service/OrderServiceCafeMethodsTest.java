@@ -24,6 +24,8 @@ public class OrderServiceCafeMethodsTest {
     private OrderItemRepository orderItemRepository;
     @Mock
     private CartItemRepository cartItemRepository;
+    @Mock
+    private TableSessionService tableSessionService;
     @InjectMocks
     private OrderServiceImpl orderService;
     @Test
@@ -37,8 +39,11 @@ public class OrderServiceCafeMethodsTest {
     @Test
     void getOrderItems_returnsItemsForOrder(){
         List<OrderItem> items=List.of(new OrderItem());
+        Order order=new Order();
+        when(orderRepository.findById(1)).thenReturn(Optional.of(order));
         when(orderItemRepository.findByOrderId(1)).thenReturn(items);
-        List<OrderItem> result=orderService.getOrderItems(1);
+        List<OrderItem> result=orderService.getOrderItems(1, "token");
+        verify(tableSessionService).checkSessionAccess(order.getTableSession(), "token");
         assertEquals(1, result.size());
         verify(orderItemRepository).findByOrderId(1);
     }
@@ -55,7 +60,7 @@ public class OrderServiceCafeMethodsTest {
     }
     @Test
     void updateOrderStatus_throws_whenInvalidStatus(){
-        RuntimeException ex=assertThrows(RuntimeException.class, ()->orderService.updateOrderStatus(1, "CANCELLED"));
+        RuntimeException ex=assertThrows(RuntimeException.class, ()->orderService.updateOrderStatus(1, "BURNED"));
         assertEquals("invalid status", ex.getMessage());
         verify(orderRepository, never()).save(any());
     }

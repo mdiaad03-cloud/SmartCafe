@@ -25,10 +25,10 @@ public class TableSessionServiceImpTest {
         CafeTable cafeTable=new CafeTable();
         cafeTable.setId(1);
         cafeTable.setStatus("AVAILABLE");
-        when(cafeTableRepository.findById(1)).thenReturn(Optional.of(cafeTable));
+        when(cafeTableRepository.findByQrToken("qr-1")).thenReturn(Optional.of(cafeTable));
         when(tableSessionRepository.findByCafeTableIdAndStatus(1, "ACTIVE")).thenReturn(Optional.empty());
         when(tableSessionRepository.save(any(TableSession.class))).thenAnswer(inv->inv.getArgument(0));
-        TableSession result=tableSessionService.startSession(1);
+        TableSession result=tableSessionService.startSession("qr-1");
         assertEquals("ACTIVE", result.getStatus());
         assertEquals("OCCUPIED", cafeTable.getStatus());
         assertEquals(cafeTable, result.getCafeTable());
@@ -42,11 +42,29 @@ public class TableSessionServiceImpTest {
         TableSession existing=new TableSession();
         existing.setId(10);
         existing.setStatus("ACTIVE");
-        when(cafeTableRepository.findById(1)).thenReturn(Optional.of(cafeTable));
+        existing.setAccessToken("token");
+        when(cafeTableRepository.findByQrToken("qr-1")).thenReturn(Optional.of(cafeTable));
         when(tableSessionRepository.findByCafeTableIdAndStatus(1, "ACTIVE")).thenReturn(Optional.of(existing));
-        TableSession result=tableSessionService.startSession(1);
+        TableSession result=tableSessionService.startSession("qr-1");
         assertEquals(10, result.getId());
+        assertEquals("token", result.getSessionToken());
         verify(tableSessionRepository, never()).save(any());
+    }
+    @Test
+    void startSession_generatesToken_whenOldActiveSessionHasNone(){
+        CafeTable cafeTable=new CafeTable();
+        cafeTable.setId(1);
+        TableSession existing=new TableSession();
+        existing.setId(10);
+        existing.setStatus("ACTIVE");
+        when(cafeTableRepository.findByQrToken("qr-1")).thenReturn(Optional.of(cafeTable));
+        when(tableSessionRepository.findByCafeTableIdAndStatus(1, "ACTIVE")).thenReturn(Optional.of(existing));
+        when(tableSessionRepository.save(any(TableSession.class))).thenAnswer(inv->inv.getArgument(0));
+        TableSession result=tableSessionService.startSession("qr-1");
+        assertEquals(10, result.getId());
+        assertNotNull(result.getAccessToken());
+        assertEquals(result.getAccessToken(), result.getSessionToken());
+        verify(tableSessionRepository).save(existing);
     }
     @Test
     void getActiveSession_throws_whenNotFound(){

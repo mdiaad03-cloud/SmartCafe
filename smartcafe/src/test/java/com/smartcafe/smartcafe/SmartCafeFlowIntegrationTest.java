@@ -10,6 +10,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import com.jayway.jsonpath.JsonPath;
 import com.smartcafe.smartcafe.model.CafeTable;
 import com.smartcafe.smartcafe.model.Category;
 import com.smartcafe.smartcafe.model.MenuItem;
@@ -60,30 +61,33 @@ public class SmartCafeFlowIntegrationTest {
         tea.setAvailable(true);
         tea.setCategory(category);
         tea=menuItemRepository.save(tea);
-        String sessionResponse=mockMvc.perform(post("/api/session/start/"+table.getId()))
+        String sessionResponse=mockMvc.perform(post("/api/session/start/"+table.getQrToken()))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("ACTIVE"))
             .andReturn().getResponse().getContentAsString();
         String sessionId=sessionResponse.replaceAll(".*\"id\":(\\d+).*", "$1");
+        String sessionToken=JsonPath.read(sessionResponse, "$.sessionToken");
         mockMvc.perform(post("/api/cart/add/"+sessionId+"/"+latte.getId())
+                .header("X-Session-Token", sessionToken)
                 .param("quantity", "2")
                 .param("note", "no sugar")
                 .param("addedBy", "Ahmed"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.quantity").value(2));
         mockMvc.perform(post("/api/cart/add/"+sessionId+"/"+tea.getId())
+                .header("X-Session-Token", sessionToken)
                 .param("quantity", "1")
                 .param("addedBy", "Sara"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.quantity").value(1));
-        mockMvc.perform(get("/api/cart/"+sessionId))
+        mockMvc.perform(get("/api/cart/"+sessionId).header("X-Session-Token", sessionToken))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$", hasSize(2)));
-        mockMvc.perform(post("/api/orders/create/"+table.getId()))
+        mockMvc.perform(post("/api/orders/create/"+table.getId()).header("X-Session-Token", sessionToken))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("PENDING"))
             .andExpect(jsonPath("$.total").value(124.0));
-        mockMvc.perform(get("/api/cart/"+sessionId))
+        mockMvc.perform(get("/api/cart/"+sessionId).header("X-Session-Token", sessionToken))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$", hasSize(0)));
     }

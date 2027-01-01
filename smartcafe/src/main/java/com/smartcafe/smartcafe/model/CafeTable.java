@@ -1,5 +1,6 @@
 package com.smartcafe.smartcafe.model;
 import java.util.UUID;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -18,6 +19,7 @@ public class CafeTable {
     private Integer id;
     private int number;
     private int seats;
+    @JsonIgnore
     @Column(unique = true)
     private String qrToken;
     private String status;

@@ -11,9 +11,9 @@ import lombok.AllArgsConstructor;
 @AllArgsConstructor 
 public class TableSessionController {
     private final  TableSessionService tableSessionService;
-    @PostMapping("start/{tableId}")
-    public TableSession addSession(@PathVariable  Integer tableId){
-        return tableSessionService.startSession(tableId);
+    @PostMapping("start/{qrToken}")
+    public TableSession addSession(@PathVariable  String qrToken){
+        return tableSessionService.startSession(qrToken);
     }
     @PutMapping ("end/{tableId}")
     public TableSession endSession(@PathVariable Integer tableId){

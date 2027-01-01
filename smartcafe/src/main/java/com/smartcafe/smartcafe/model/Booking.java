@@ -1,4 +1,5 @@
 package com.smartcafe.smartcafe.model;
+import org.hibernate.annotations.Nationalized;
 import jakarta.persistence.*;
 import lombok.*;
 import java.time.*;
@@ -11,6 +12,7 @@ public class Booking {
     @Id 
     @GeneratedValue (strategy = GenerationType.IDENTITY)
     private Integer id;
+    @Nationalized
     private String customerName ;
     private String phone;
     private LocalDate bookingDate  ;

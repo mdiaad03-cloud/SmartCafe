@@ -14,9 +14,14 @@ import lombok.AllArgsConstructor;
 @RequestMapping ("/api/tables")
 public class TableController {
     private final TableService tableService;
+    public record TableQrCode(Integer id,int number,int seats,String qrToken){}
     @GetMapping
     public List<CafeTable> getAllTables(){
         return tableService.getAllTables();
+    }
+    @GetMapping ("/qr-codes")
+    public List<TableQrCode> getQrCodes(){
+        return tableService.getAllTables().stream().map(t->new TableQrCode(t.getId(),t.getNumber(),t.getSeats(),t.getQrToken())).toList();
     }
     @GetMapping ("/{qrToken}")
     public CafeTable getByQrToken(@PathVariable  String qrToken){

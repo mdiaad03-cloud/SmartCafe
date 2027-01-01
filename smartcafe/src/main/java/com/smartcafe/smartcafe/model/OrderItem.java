@@ -1,4 +1,5 @@
 package com.smartcafe.smartcafe.model;
+import org.hibernate.annotations.Nationalized;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -20,6 +21,8 @@ public class OrderItem {
     private Integer id;
     private int quantity ;
     private double unitPrice ;
+    @Nationalized
+    private String note;
     @ManyToOne 
     @JoinColumn (name="order_id")
     private Order order;
