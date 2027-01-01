@@ -1,13 +1,14 @@
 package com.smartcafe.smartcafe.service;
+import java.time.LocalDate;
 import java.util.List;
-import com.smartcafe.smartcafe.model.Order;
-import com.smartcafe.smartcafe.model.OrderItem;
+import com.smartcafe.smartcafe.dto.BillView;
+import com.smartcafe.smartcafe.dto.OrderView;
 public interface OrderService {
-    Order createOrder(Integer tableId, String sessionToken);
-    List<Order> getAllOrders();
-    Order getOrder(Integer orderId, String sessionToken);
-    List<OrderItem> getOrderItems(Integer orderId, String sessionToken);
-    Order updateOrderStatus(Integer orderId, String status);
-    Order payOrder(Integer orderId, String method, String sessionToken);
-    Order confirmPayment(Integer orderId, String method);
+    OrderView createOrder(String sessionToken);
+    List<OrderView> getOrders(LocalDate date);
+    OrderView getOrder(Integer orderId, String sessionToken);
+    OrderView updateOrderStatus(Integer orderId, String status, String reason);
+    OrderView payOrder(Integer orderId, String method, String sessionToken);
+    OrderView confirmPayment(Integer orderId, String method);
+    BillView getBill(String sessionToken);
 }

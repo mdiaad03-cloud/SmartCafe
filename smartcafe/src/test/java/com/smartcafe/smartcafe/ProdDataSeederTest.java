@@ -3,17 +3,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
 import java.util.Map;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import com.smartcafe.smartcafe.config.ProdDataSeeder;
+import com.smartcafe.smartcafe.model.Cafe;
 import com.smartcafe.smartcafe.model.Category;
 import com.smartcafe.smartcafe.model.MenuItem;
+import com.smartcafe.smartcafe.repository.CafeRepository;
 import com.smartcafe.smartcafe.repository.CafeTableRepository;
 import com.smartcafe.smartcafe.repository.CategoryRepository;
 import com.smartcafe.smartcafe.repository.MenuItemRepository;
+import com.smartcafe.smartcafe.tenant.TenantContext;
 @SpringBootTest
 @ActiveProfiles("prod")
 @TestPropertySource(properties={
@@ -33,6 +38,27 @@ public class ProdDataSeederTest {
     private CafeTableRepository cafeTableRepository;
     @Autowired
     private ProdDataSeeder prodDataSeeder;
+    @Autowired
+    private CafeRepository cafeRepository;
+    @BeforeEach
+    void workInFirstCafe() {
+        TenantContext.set(Cafe.FIRST_ID);
+    }
+    @AfterEach
+    void leaveCafe() {
+        TenantContext.clear();
+    }
+    @Test
+    void prodProfile_seedsOnlyTheFirstCafe() {
+        assertThat(cafeRepository.findAll()).singleElement().satisfies(cafe -> {
+            assertThat(cafe.getId()).isEqualTo(Cafe.FIRST_ID);
+            assertThat(cafe.getSlug()).isEqualTo("demo");
+            assertThat(cafe.getPlan()).isEqualTo("PRO");
+            assertThat(cafe.isTrial()).isFalse();
+        });
+        assertThat(TenantContext.<Long>call(2, menuItemRepository::count)).isZero();
+        assertThat(TenantContext.<Long>call(TenantContext.ROOT, menuItemRepository::count)).isEqualTo(21);
+    }
     @Test
     void prodProfile_seedsCategoriesMenuItemsAndTables() {
         assertThat(categoryRepository.count()).isEqualTo(7);

@@ -3,50 +3,24 @@ import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.TestPropertySource;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.context.WebApplicationContext;
 import com.jayway.jsonpath.JsonPath;
-import com.smartcafe.smartcafe.model.AppUsers;
-import com.smartcafe.smartcafe.model.CafeTable;
 import com.smartcafe.smartcafe.model.CartItem;
 import com.smartcafe.smartcafe.model.MenuItem;
 import com.smartcafe.smartcafe.model.Order;
-import com.smartcafe.smartcafe.model.Role;
 import com.smartcafe.smartcafe.model.TableSession;
-import com.smartcafe.smartcafe.repository.CafeTableRepository;
 import com.smartcafe.smartcafe.repository.CartItemRepository;
 import com.smartcafe.smartcafe.repository.MenuItemRepository;
 import com.smartcafe.smartcafe.repository.OrderRepository;
 import com.smartcafe.smartcafe.repository.TableSessionRepository;
-import com.smartcafe.smartcafe.service.JwtService;
-import jakarta.servlet.Filter;
-@SpringBootTest
-@TestPropertySource(properties={
-    "spring.datasource.url=jdbc:h2:mem:guestaccesstestdb;DB_CLOSE_DELAY=-1",
-    "spring.datasource.driver-class-name=org.h2.Driver",
-    "spring.datasource.username=sa",
-    "spring.datasource.password=",
-    "spring.jpa.hibernate.ddl-auto=create-drop"
-})
-public class GuestAccessSecurityIntegrationTest {
-    private static final String TOKEN_HEADER="X-Session-Token";
-    @Autowired
-    private WebApplicationContext webApplicationContext;
-    @Autowired
-    private Filter springSecurityFilterChain;
-    @Autowired
-    private JwtService jwtService;
-    @Autowired
-    private CafeTableRepository cafeTableRepository;
+public class GuestAccessSecurityIntegrationTest extends IntegrationTest {
+    private static final String NOT_YOURS="This table session is not yours";
     @Autowired
     private MenuItemRepository menuItemRepository;
     @Autowired
@@ -55,264 +29,315 @@ public class GuestAccessSecurityIntegrationTest {
     private CartItemRepository cartItemRepository;
     @Autowired
     private OrderRepository orderRepository;
-    private MockMvc mockMvc;
-    private String adminJwt;
-    private CafeTable table;
-    private MenuItem latte;
-    private Integer sessionId;
-    private String token;
-    private String otherToken;
+    private TestCafe cafe;
+    private Integer latte;
+    private Guest guest;
+    private Guest other;
+    private String qrToken;
     @BeforeEach
     void setup() throws Exception{
-        mockMvc=MockMvcBuilders.webAppContextSetup(webApplicationContext).addFilters(springSecurityFilterChain).build();
-        adminJwt=jwt(Role.ADMIN);
-        table=saveTable();
-        latte=new MenuItem();
-        latte.setName("Latte");
-        latte.setPrice(45.5);
-        latte.setAvailable(true);
-        latte=menuItemRepository.save(latte);
-        String session=start(table);
-        sessionId=JsonPath.read(session, "$.id");
-        token=JsonPath.read(session, "$.sessionToken");
-        otherToken=JsonPath.read(start(saveTable()), "$.sessionToken");
-    }
-    private CafeTable saveTable(){
-        CafeTable cafeTable=new CafeTable();
-        cafeTable.setNumber(7);
-        cafeTable.setSeats(4);
-        cafeTable.setStatus("AVAILABLE");
-        return cafeTableRepository.save(cafeTable);
-    }
-    private String jwt(Role role){
-        AppUsers user=new AppUsers();
-        user.setEmail("staff@smartcafe.test");
-        user.setRole(role);
-        return "Bearer "+jwtService.generateToken(user);
-    }
-    private String start(CafeTable cafeTable) throws Exception{
-        return ok(post("/api/session/start/"+cafeTable.getQrToken()));
-    }
-    private String ok(MockHttpServletRequestBuilder request) throws Exception{
-        return mockMvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        cafe=newCafe();
+        latte=addItem(cafe, "Latte", 45.5);
+        guest=sitAt(cafe, 1);
+        other=sitAt(cafe, 2);
+        qrToken=qrToken(cafe, 1);
     }
     private MockHttpServletRequestBuilder admin(MockHttpServletRequestBuilder request){
-        return request.header("Authorization", adminJwt);
+        return as(cafe.token(), request);
     }
     private MockHttpServletRequestBuilder guest(MockHttpServletRequestBuilder request){
-        return request.header(TOKEN_HEADER, token);
+        return as(guest, request);
     }
-    private MockHttpServletRequestBuilder add(String quantity){
-        return post("/api/cart/add/"+sessionId+"/"+latte.getId()).param("quantity", quantity).param("note", "no sugar").param("addedBy", "Ahmed");
+    private MockHttpServletRequestBuilder add(int quantity){
+        return json(post("/api/cart/items"), cartJson(latte, quantity, "Ahmed"));
     }
     private void badRequest(MockHttpServletRequestBuilder request,String error) throws Exception{
-        mockMvc.perform(request).andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value(error));
+        fails(400, error, request);
     }
     private Integer createOrder() throws Exception{
-        ok(guest(add("2")));
-        return JsonPath.read(ok(guest(post("/api/orders/create/"+table.getId()))), "$.id");
+        ok(guest(add(2)));
+        return read(ok(guest(post("/api/orders"))), "$.id");
+    }
+    private List<CartItem> cart(){
+        return inCafe(cafe.id(), ()->cartItemRepository.findByTableSessionId(guest.sessionId()));
+    }
+    private long orders(){
+        return inCafe(cafe.id(), orderRepository::count);
+    }
+    private Order order(Integer id){
+        return inCafe(cafe.id(), ()->orderRepository.findById(id).orElseThrow());
     }
     private void assertNoSecrets(String json){
-        assertFalse(json.contains("qrToken"), json);
-        assertFalse(json.contains("accessToken"), json);
-        assertFalse(json.contains(token), json);
-        assertFalse(json.contains(table.getQrToken()), json);
+        for(String secret:List.of("qrToken", "accessToken", "sessionToken", "cafeId", "password", guest.token(), qrToken)){
+            assertFalse(json.contains(secret), json);
+        }
     }
     @Test
-    void adminEndpoints_rejectAnonymousAndNonAdmin_allowAdmin() throws Exception{
+    void staffEndpoints_rejectGuestsAndLowerRoles_allowAdmin() throws Exception{
         Integer orderId=createOrder();
-        List<Supplier<MockHttpServletRequestBuilder>> requests=List.of(
-            ()->get("/api/orders"),
+        List<Supplier<MockHttpServletRequestBuilder>> adminOnly=List.of(
             ()->get("/api/tables/qr-codes"),
-            ()->get("/api/session/active/"+table.getId()),
-            ()->put("/api/orders/"+orderId+"/status").param("status", "PREPARING"),
             ()->put("/api/orders/"+orderId+"/confirm-payment"),
-            ()->put("/api/session/end/"+table.getId()));
-        String userJwt=jwt(Role.USER);
-        for(Supplier<MockHttpServletRequestBuilder> request:requests){
-            mockMvc.perform(request.get()).andExpect(status().isUnauthorized());
-            mockMvc.perform(guest(request.get())).andExpect(status().isUnauthorized());
-            mockMvc.perform(request.get().header("Authorization", userJwt)).andExpect(status().isForbidden());
+            ()->put("/api/session/end/"+guest.tableId()));
+        List<Supplier<MockHttpServletRequestBuilder>> staff=List.of(
+            ()->get("/api/orders"),
+            ()->put("/api/orders/"+orderId+"/status").param("status", "PREPARING"));
+        String barista=newStaff(cafe, "BARISTA");
+        for(List<Supplier<MockHttpServletRequestBuilder>> requests:List.of(staff, adminOnly)){
+            for(Supplier<MockHttpServletRequestBuilder> request:requests){
+                fails(401, "not signed in", request.get());
+                fails(401, "not signed in", guest(request.get()));
+            }
         }
-        Order untouched=orderRepository.findById(orderId).orElseThrow();
-        assertEquals("PENDING", untouched.getStatus());
-        assertEquals("UNPAID", untouched.getPaymentStatus());
-        for(Supplier<MockHttpServletRequestBuilder> request:requests){
-            mockMvc.perform(admin(request.get())).andExpect(status().isOk());
+        for(Supplier<MockHttpServletRequestBuilder> request:adminOnly){
+            fails(403, "not allowed", as(barista, request.get()));
+        }
+        assertEquals("PENDING", order(orderId).getStatus());
+        assertEquals("UNPAID", order(orderId).getPaymentStatus());
+        for(List<Supplier<MockHttpServletRequestBuilder>> requests:List.of(staff, adminOnly)){
+            for(Supplier<MockHttpServletRequestBuilder> request:requests){
+                ok(admin(request.get()));
+            }
         }
     }
     @Test
     void qrCodes_returnTokensForAdminOnly() throws Exception{
         mockMvc.perform(admin(get("/api/tables/qr-codes")))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$[?(@.id=="+table.getId()+")].qrToken").value(table.getQrToken()))
-            .andExpect(jsonPath("$[0].number").value(7))
-            .andExpect(jsonPath("$[0].seats").value(4));
+            .andExpect(jsonPath("$[0].id").value(guest.tableId()))
+            .andExpect(jsonPath("$[0].number").value(1))
+            .andExpect(jsonPath("$[0].seats").value(4))
+            .andExpect(jsonPath("$[0].qrToken", hasLength(36)));
+    }
+    @Test
+    void scannedTable_carriesTheCafeSlug_andNothingElseDoes() throws Exception{
+        mockMvc.perform(get("/api/tables/"+qrToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(5))
+            .andExpect(jsonPath("$.id").value(guest.tableId()))
+            .andExpect(jsonPath("$.number").value(1))
+            .andExpect(jsonPath("$.seats").value(4))
+            .andExpect(jsonPath("$.status").value("OCCUPIED"))
+            .andExpect(jsonPath("$.cafeSlug").value(cafe.slug()));
+        assertFalse(ok(guest(get("/api/tables"))).contains("cafeSlug"));
+        assertFalse(ok(admin(get("/api/tables/qr-codes"))).contains("cafeSlug"));
     }
     @Test
     void responses_neverLeakSecrets_andSessionTokenComesOnlyFromStart() throws Exception{
-        String session=start(table);
-        assertEquals(token, JsonPath.read(session, "$.sessionToken"));
-        assertEquals(sessionId, JsonPath.<Integer>read(session, "$.id"));
+        String session=ok(post("/api/session/start/"+qrToken));
+        assertEquals(guest.token(), read(session, "$.sessionToken"));
+        assertEquals(guest.sessionId(), JsonPath.<Integer>read(session, "$.id"));
         assertFalse(session.contains("accessToken"));
         assertFalse(session.contains("qrToken"));
-        String added=ok(guest(add("1")));
-        assertNoSecrets(added);
-        assertNull(JsonPath.read(added, "$.tableSession.sessionToken"));
-        assertNoSecrets(ok(get("/api/tables")));
-        assertNoSecrets(ok(get("/api/tables/"+table.getQrToken())));
-        assertNoSecrets(ok(guest(get("/api/cart/"+sessionId))));
-        String created=ok(guest(post("/api/orders/create/"+table.getId())));
+        assertNoSecrets(ok(guest(add(1))));
+        assertNoSecrets(ok(guest(get("/api/tables"))));
+        assertNoSecrets(ok(get("/api/tables/"+qrToken)));
+        assertNoSecrets(ok(guest(get("/api/cart"))));
+        assertNoSecrets(ok(guest(get("/api/cafe"))));
+        String created=ok(guest(post("/api/orders")));
         assertNoSecrets(created);
-        assertNull(JsonPath.read(created, "$.tableSession.sessionToken"));
-        Integer orderId=JsonPath.read(created, "$.id");
+        Integer orderId=read(created, "$.id");
         assertNoSecrets(ok(guest(get("/api/orders/"+orderId))));
-        assertNoSecrets(ok(guest(get("/api/orders/"+orderId+"/items"))));
+        assertNoSecrets(ok(guest(get("/api/session/bill"))));
         assertNoSecrets(ok(guest(post("/api/orders/"+orderId+"/pay").param("method", "CASH"))));
+        assertNoSecrets(ok(guest(json(post("/api/service-requests"), "{\"type\":\"WAITER\"}"))));
+        assertNoSecrets(ok(guest(get("/api/item/getAllCategories"))));
+        assertNoSecrets(ok(guest(get("/api/category/getAllCategories"))));
+        assertNoSecrets(ok(guest(json(post("/api/bookings"), bookingJson(guest.tableId(), tomorrow(), "10:00", "11:00", 2)))));
+        assertNoSecrets(ok(admin(get("/api/bookings"))));
         assertNoSecrets(ok(admin(get("/api/orders"))));
-        String active=ok(admin(get("/api/session/active/"+table.getId())));
-        assertNoSecrets(active);
-        assertNull(JsonPath.read(active, "$.sessionToken"));
-        String ended=ok(admin(put("/api/session/end/"+table.getId())));
-        assertNoSecrets(ended);
-        assertNull(JsonPath.read(ended, "$.sessionToken"));
+        assertNoSecrets(ok(admin(get("/api/staff"))));
+        assertNoSecrets(ok(admin(get("/api/auth/me"))));
+        assertNoSecrets(ok(admin(get("/api/service-requests"))));
+        assertNoSecrets(ok(admin(put("/api/session/end/"+guest.tableId()).param("force", "true"))));
     }
     @Test
     void startSession_byTableId_isNotFound() throws Exception{
-        mockMvc.perform(post("/api/session/start/"+table.getId()))
-            .andExpect(status().isNotFound())
-            .andExpect(jsonPath("$.error").value("Table not found"));
+        fails(404, "Table not found", post("/api/session/start/"+guest.tableId()));
+        fails(404, "Table not found", admin(post("/api/session/start/"+guest.tableId())));
     }
     @Test
     void startSession_givesTokenToOldActiveSession() throws Exception{
-        TableSession old=tableSessionRepository.findById(sessionId).orElseThrow();
-        old.setAccessToken(null);
-        tableSessionRepository.save(old);
-        mockMvc.perform(guest(get("/api/cart/"+sessionId))).andExpect(status().isForbidden());
-        String session=start(table);
-        assertEquals(sessionId, JsonPath.<Integer>read(session, "$.id"));
-        String fresh=JsonPath.read(session, "$.sessionToken");
+        inCafe(cafe.id(), ()->{
+            TableSession old=tableSessionRepository.findById(guest.sessionId()).orElseThrow();
+            old.setAccessToken(null);
+            return tableSessionRepository.save(old);
+        });
+        fails(403, NOT_YOURS, guest(get("/api/cart")));
+        String session=ok(post("/api/session/start/"+qrToken));
+        assertEquals(guest.sessionId(), JsonPath.<Integer>read(session, "$.id"));
+        String fresh=read(session, "$.sessionToken");
         assertNotNull(fresh);
-        mockMvc.perform(get("/api/cart/"+sessionId).header(TOKEN_HEADER, fresh)).andExpect(status().isOk());
+        ok(get("/api/cart").header(SESSION, fresh));
     }
     @Test
     void guestEndpoints_rejectMissingAndForeignToken_andChangeNothing() throws Exception{
         Integer orderId=createOrder();
-        Integer itemId=JsonPath.read(ok(guest(add("3"))), "$.id");
-        long orders=orderRepository.count();
-        List<Supplier<MockHttpServletRequestBuilder>> requests=List.of(
-            ()->get("/api/cart/"+sessionId),
-            ()->add("1"),
-            ()->delete("/api/cart/remove/"+itemId),
-            ()->post("/api/orders/create/"+table.getId()),
+        Integer itemId=read(ok(guest(add(3))), "$.id");
+        long orders=orders();
+        List<Supplier<MockHttpServletRequestBuilder>> anySession=List.of(
+            ()->get("/api/cart"),
+            ()->add(1),
+            ()->post("/api/orders"),
+            ()->get("/api/session/bill"),
+            ()->json(post("/api/service-requests"), "{\"type\":\"BILL\"}"));
+        List<Supplier<MockHttpServletRequestBuilder>> ownSession=List.of(
+            ()->put("/api/cart/items/"+itemId).param("quantity", "9"),
+            ()->delete("/api/cart/items/"+itemId),
             ()->get("/api/orders/"+orderId),
-            ()->get("/api/orders/"+orderId+"/items"),
             ()->post("/api/orders/"+orderId+"/pay").param("method", "CASH"));
-        for(Supplier<MockHttpServletRequestBuilder> request:requests){
-            mockMvc.perform(request.get())
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error").value("This table session is not yours"));
-            mockMvc.perform(request.get().header(TOKEN_HEADER, otherToken))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error").value("This table session is not yours"));
+        for(List<Supplier<MockHttpServletRequestBuilder>> requests:List.of(anySession, ownSession)){
+            for(Supplier<MockHttpServletRequestBuilder> request:requests){
+                fails(403, NOT_YOURS, request.get());
+                fails(403, NOT_YOURS, request.get().header("X-Cafe", cafe.slug()));
+                fails(403, NOT_YOURS, request.get().header("X-Cafe", cafe.slug()).header(SESSION, uuid()));
+            }
         }
-        List<CartItem> cart=cartItemRepository.findByTableSessionId(sessionId);
+        for(Supplier<MockHttpServletRequestBuilder> request:ownSession){
+            fails(403, NOT_YOURS, as(other, request.get()));
+        }
+        // Another table's token only reaches its own empty cart and bill.
+        assertEquals("[]", ok(as(other, get("/api/cart"))));
+        assertEquals(List.of(), JsonPath.<List<Object>>read(ok(as(other, get("/api/session/bill"))), "$.orders"));
+        fails(400, "cart is empty", as(other, post("/api/orders")));
+        List<CartItem> cart=cart();
         assertEquals(1, cart.size());
         assertEquals(itemId, cart.get(0).getId());
         assertEquals(3, cart.get(0).getQuantity());
-        assertEquals(orders, orderRepository.count());
-        Order order=orderRepository.findById(orderId).orElseThrow();
-        assertEquals("UNPAID", order.getPaymentStatus());
-        assertNull(order.getPaymentMethod());
-        ok(guest(delete("/api/cart/remove/"+itemId)));
-        assertTrue(cartItemRepository.findByTableSessionId(sessionId).isEmpty());
-        mockMvc.perform(guest(delete("/api/cart/remove/"+itemId)))
-            .andExpect(status().isNotFound())
-            .andExpect(jsonPath("$.error").value("cart item not found"));
+        assertEquals(orders, orders());
+        assertEquals("UNPAID", order(orderId).getPaymentStatus());
+        assertNull(order(orderId).getPaymentMethod());
+        ok(guest(delete("/api/cart/items/"+itemId)));
+        assertTrue(cart().isEmpty());
+        fails(404, "cart item not found", guest(delete("/api/cart/items/"+itemId)));
     }
     @Test
-    void orderWithoutSession_isAdminOnly() throws Exception{
-        Order order=new Order();
-        order.setStatus("PENDING");
-        order=orderRepository.save(order);
-        mockMvc.perform(guest(get("/api/orders/"+order.getId()))).andExpect(status().isForbidden());
-        ok(admin(get("/api/orders/"+order.getId())));
+    void staffToken_isNotASessionToken() throws Exception{
+        ok(guest(add(1)));
+        fails(403, NOT_YOURS, admin(get("/api/cart")));
+        fails(403, NOT_YOURS, admin(post("/api/orders")));
+        fails(403, NOT_YOURS, get("/api/cart").header(SESSION, cafe.token()));
+        assertEquals(1, cart().size());
+    }
+    @Test
+    void orderWithoutSession_isStaffOnly() throws Exception{
+        Integer orderId=inCafe(cafe.id(), ()->{
+            Order order=new Order();
+            order.setStatus("PENDING");
+            order.setBusinessDate(LocalDate.now());
+            return orderRepository.save(order).getId();
+        });
+        fails(403, NOT_YOURS, guest(get("/api/orders/"+orderId)));
+        ok(admin(get("/api/orders/"+orderId)));
+        ok(admin(get("/api/orders")));
     }
     @Test
     void endedSessionToken_readsItsOrders_butCanNotOrder() throws Exception{
         Integer orderId=createOrder();
-        ok(admin(put("/api/session/end/"+table.getId())));
+        Integer itemId=read(ok(guest(add(1))), "$.id");
+        ok(admin(put("/api/session/end/"+guest.tableId()).param("force", "true")));
         ok(guest(get("/api/orders/"+orderId)));
-        ok(guest(get("/api/orders/"+orderId+"/items")));
-        badRequest(guest(add("1")), "session is not active");
-        assertNotEquals(token, JsonPath.<String>read(start(table), "$.sessionToken"));
-        mockMvc.perform(guest(post("/api/orders/create/"+table.getId()))).andExpect(status().isForbidden());
+        ok(guest(get("/api/session/bill")));
+        badRequest(guest(add(1)), "session is not active");
+        badRequest(guest(put("/api/cart/items/"+itemId).param("quantity", "2")), "session is not active");
+        badRequest(guest(delete("/api/cart/items/"+itemId)), "session is not active");
+        badRequest(guest(json(post("/api/service-requests"), "{\"type\":\"BILL\"}")), "session is not active");
+        assertNotEquals(guest.token(), JsonPath.<String>read(ok(post("/api/session/start/"+qrToken)), "$.sessionToken"));
+        badRequest(guest(post("/api/orders")), "session is not active");
+        assertEquals(1, orders());
     }
     @Test
     void addCartItem_validatesInput() throws Exception{
-        for(String quantity:List.of("0", "-5", "51")){
+        for(int quantity:new int[]{0, -5, 51}){
             badRequest(guest(add(quantity)), "quantity must be between 1 and 50");
         }
-        String path="/api/cart/add/"+sessionId+"/"+latte.getId();
-        badRequest(guest(post(path).param("quantity", "1").param("addedBy", "Ahmed").param("note", "x".repeat(201))), "note must be at most 200 characters");
-        badRequest(guest(post(path).param("quantity", "1").param("addedBy", " ")), "name is required");
-        badRequest(guest(post(path).param("quantity", "1").param("addedBy", "x".repeat(41))), "name must be at most 40 characters");
-        assertTrue(cartItemRepository.findByTableSessionId(sessionId).isEmpty());
-        ok(guest(add("50")));
-        ok(guest(post(path).param("quantity", "1").param("addedBy", "x".repeat(40)).param("note", "x".repeat(200))));
+        String good=cartJson(latte, 1, "Ahmed");
+        badRequest(guest(json(post("/api/cart/items"), good.replace("no sugar", "x".repeat(201)))), "note must be at most 200 characters");
+        badRequest(guest(json(post("/api/cart/items"), good.replace("Ahmed", " "))), "name is required");
+        badRequest(guest(json(post("/api/cart/items"), good.replace("Ahmed", "x".repeat(41)))), "name must be at most 40 characters");
+        badRequest(guest(json(post("/api/cart/items"), good.replace("\"quantity\":1,", ""))), "quantity must be between 1 and 50");
+        badRequest(guest(json(post("/api/cart/items"), "not json")), "invalid request");
+        badRequest(guest(post("/api/cart/items").contentType("application/json")), "invalid request");
+        fails(404, "menu item not found", guest(json(post("/api/cart/items"), good.replace(":"+latte+",", ":null,"))));
+        assertTrue(cart().isEmpty());
+        ok(guest(add(50)));
+        Integer itemId=read(ok(guest(json(post("/api/cart/items"), good.replace("no sugar", "x".repeat(200)).replace("Ahmed", "x".repeat(40))))), "$.id");
+        for(String quantity:List.of("0", "-5", "51")){
+            badRequest(guest(put("/api/cart/items/"+itemId).param("quantity", quantity)), "quantity must be between 1 and 50");
+        }
+        badRequest(guest(put("/api/cart/items/"+itemId).param("quantity", "many")), "invalid request");
+        badRequest(guest(put("/api/cart/items/"+itemId)), "invalid request");
+        mockMvc.perform(guest(put("/api/cart/items/"+itemId).param("quantity", "7"))).andExpect(status().isOk()).andExpect(jsonPath("$.quantity").value(7));
+        assertEquals(7, cart().get(1).getQuantity());
+    }
+    @Test
+    void controlCharactersInText_areCleaned() throws Exception{
+        String body=cartJson(latte, 1, "Ahmed").replace("no sugar", "less\\u0000 ice\\n").replace("Ahmed", "\\u0000Ali");
+        mockMvc.perform(guest(json(post("/api/cart/items"), body)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.note").value("less  ice"))
+            .andExpect(jsonPath("$.addedBy").value("Ali"));
     }
     @Test
     void soldOutItem_isRejectedAtAddAndAtCreate() throws Exception{
-        ok(guest(add("1")));
-        latte.setAvailable(false);
-        latte=menuItemRepository.save(latte);
-        long orders=orderRepository.count();
-        badRequest(guest(add("1")), "Latte is sold out");
-        badRequest(guest(post("/api/orders/create/"+table.getId())), "Latte is sold out, please remove it from the cart");
-        assertEquals(1, cartItemRepository.findByTableSessionId(sessionId).size());
-        assertEquals(orders, orderRepository.count());
+        ok(guest(add(1)));
+        inCafe(cafe.id(), ()->{
+            MenuItem item=menuItemRepository.findById(latte).orElseThrow();
+            item.setAvailable(false);
+            return menuItemRepository.save(item);
+        });
+        long orders=orders();
+        badRequest(guest(add(1)), "Latte is sold out");
+        badRequest(guest(post("/api/orders")), "Latte is sold out, please remove it from the cart");
+        mockMvc.perform(guest(get("/api/cart"))).andExpect(jsonPath("$[0].menuItem.available").value(false));
+        assertEquals(1, cart().size());
+        assertEquals(orders, orders());
     }
     @Test
     void createOrder_rejectsOldCartItemWithBadQuantity() throws Exception{
-        ok(guest(add("1")));
-        CartItem item=cartItemRepository.findByTableSessionId(sessionId).get(0);
+        ok(guest(add(1)));
+        CartItem item=cart().get(0);
         item.setQuantity(-5);
-        cartItemRepository.save(item);
-        long orders=orderRepository.count();
-        badRequest(guest(post("/api/orders/create/"+table.getId())), "Latte has an invalid quantity, please remove it from the cart");
-        assertEquals(orders, orderRepository.count());
+        inCafe(cafe.id(), ()->cartItemRepository.save(item));
+        long orders=orders();
+        badRequest(guest(post("/api/orders")), "Latte has an invalid quantity, please remove it from the cart");
+        assertEquals(orders, orders());
     }
     @Test
     void order_keepsNoteAndTotalWithService() throws Exception{
         Integer orderId=createOrder();
+        // 2 x 45.5 = 91, and 12% of it is 10.92.
         mockMvc.perform(guest(get("/api/orders/"+orderId)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.total").value(102.0));
-        mockMvc.perform(guest(get("/api/orders/"+orderId+"/items")))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$", hasSize(1)))
-            .andExpect(jsonPath("$[0].note").value("no sugar"));
+            .andExpect(jsonPath("$.subtotal").value(91.0))
+            .andExpect(jsonPath("$.serviceAmount").value(10.92))
+            .andExpect(jsonPath("$.total").value(101.92))
+            .andExpect(jsonPath("$.items", hasSize(1)))
+            .andExpect(jsonPath("$.items[0].note").value("no sugar"));
     }
     @Test
-    void guestPay_onlyRequests_andAdminConfirms() throws Exception{
+    void guestPay_onlyRequests_andStaffConfirms() throws Exception{
         Integer orderId=createOrder();
         String pay="/api/orders/"+orderId+"/pay";
         String confirm="/api/orders/"+orderId+"/confirm-payment";
         badRequest(guest(post(pay).param("method", "InstaPay")), "invalid payment method");
-        mockMvc.perform(guest(post(pay).param("method", "CARD")))
+        badRequest(guest(post(pay)), "invalid request");
+        mockMvc.perform(guest(post(pay).param("method", "INSTAPAY")))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.paymentStatus").value("REQUESTED"))
-            .andExpect(jsonPath("$.paymentMethod").value("CARD"));
+            .andExpect(jsonPath("$.paymentMethod").value("INSTAPAY"));
         badRequest(admin(put(confirm).param("method", "InstaPay")), "invalid payment method");
-        assertEquals("REQUESTED", orderRepository.findById(orderId).orElseThrow().getPaymentStatus());
-        mockMvc.perform(admin(put(confirm)))
+        assertEquals("REQUESTED", order(orderId).getPaymentStatus());
+        mockMvc.perform(as(newStaff(cafe, "CASHIER"), put(confirm)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.paymentStatus").value("PAID"))
-            .andExpect(jsonPath("$.paymentMethod").value("CARD"));
+            .andExpect(jsonPath("$.paymentMethod").value("INSTAPAY"))
+            .andExpect(jsonPath("$.paidBy").value("CASHIER name"));
         mockMvc.perform(admin(put(confirm).param("method", "CASH")))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.paymentStatus").value("PAID"))
-            .andExpect(jsonPath("$.paymentMethod").value("CARD"));
+            .andExpect(jsonPath("$.paymentMethod").value("INSTAPAY"))
+            .andExpect(jsonPath("$.paidBy").value("CASHIER name"));
         badRequest(guest(post(pay).param("method", "CASH")), "order already paid");
         mockMvc.perform(admin(put("/api/orders/"+createOrder()+"/confirm-payment")))
             .andExpect(status().isOk())
@@ -324,9 +349,11 @@ public class GuestAccessSecurityIntegrationTest {
     @Test
     void cancelRules() throws Exception{
         String cancelled="/api/orders/"+createOrder();
-        mockMvc.perform(admin(put(cancelled+"/status").param("status", "CANCELLED")))
+        mockMvc.perform(admin(put(cancelled+"/status").param("status", "CANCELLED").param("reason", "guest left")))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.status").value("CANCELLED"));
+            .andExpect(jsonPath("$.status").value("CANCELLED"))
+            .andExpect(jsonPath("$.cancelReason").value("guest left"))
+            .andExpect(jsonPath("$.cancelledBy").value("Owner"));
         badRequest(admin(put(cancelled+"/status").param("status", "PREPARING")), "order is cancelled");
         badRequest(admin(put(cancelled+"/confirm-payment")), "order is cancelled");
         badRequest(guest(post(cancelled+"/pay").param("method", "CASH")), "order is cancelled");
@@ -337,5 +364,15 @@ public class GuestAccessSecurityIntegrationTest {
         String delivered="/api/orders/"+createOrder();
         ok(admin(put(delivered+"/status").param("status", "DELIVERED")));
         badRequest(admin(put(delivered+"/status").param("status", "CANCELLED")), "delivered order can not be cancelled");
+        String open="/api/orders/"+createOrder();
+        badRequest(admin(put(open+"/status").param("status", "BURNED")), "invalid status");
+        badRequest(admin(put(open+"/status").param("status", "CANCELLED").param("reason", "x".repeat(201))), "reason must be at most 200 characters");
+        String barista=newStaff(cafe, "BARISTA");
+        fails(403, "not allowed", as(barista, put(open+"/status").param("status", "CANCELLED")));
+        ok(as(barista, put(open+"/status").param("status", "READY")));
+        mockMvc.perform(as(newStaff(cafe, "CASHIER"), put(open+"/status").param("status", "CANCELLED")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.cancelledBy").value("CASHIER name"))
+            .andExpect(jsonPath("$.cancelReason").isEmpty());
     }
 }

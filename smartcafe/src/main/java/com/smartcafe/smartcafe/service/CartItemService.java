@@ -1,8 +1,10 @@
 package com.smartcafe.smartcafe.service;
 import java.util.*;
-import com.smartcafe.smartcafe.model.CartItem;
+import com.smartcafe.smartcafe.dto.CartItemPayload;
+import com.smartcafe.smartcafe.dto.CartItemView;
 public interface CartItemService {
-    CartItem addCartItem(Integer sessionId,Integer menuItemId ,int quantity ,String note,String addedBy,String sessionToken);
-    List<CartItem>getCart(Integer sessionId,String sessionToken);
+    CartItemView addCartItem(CartItemPayload payload,String sessionToken);
+    CartItemView updateQuantity(Integer itemId,int quantity,String sessionToken);
+    List<CartItemView>getCart(String sessionToken);
     void removeItem(Integer itemId,String sessionToken);
 }

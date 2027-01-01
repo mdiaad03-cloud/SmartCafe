@@ -17,46 +17,19 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.context.TestPropertySource;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.context.WebApplicationContext;
 import com.jayway.jsonpath.JsonPath;
-import com.smartcafe.smartcafe.model.AppUsers;
-import com.smartcafe.smartcafe.model.CafeTable;
 import com.smartcafe.smartcafe.model.MenuItem;
-import com.smartcafe.smartcafe.model.Role;
-import com.smartcafe.smartcafe.repository.CafeTableRepository;
 import com.smartcafe.smartcafe.repository.CartItemRepository;
 import com.smartcafe.smartcafe.repository.CategoryRepository;
 import com.smartcafe.smartcafe.repository.MenuImageRepository;
 import com.smartcafe.smartcafe.repository.MenuItemRepository;
-import com.smartcafe.smartcafe.service.JwtService;
-import jakarta.servlet.Filter;
-@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT)
-@TestPropertySource(properties={
-    "spring.datasource.url=jdbc:h2:mem:menumanagementtestdb;DB_CLOSE_DELAY=-1",
-    "spring.datasource.driver-class-name=org.h2.Driver",
-    "spring.datasource.username=sa",
-    "spring.datasource.password=",
-    "spring.jpa.hibernate.ddl-auto=create-drop",
-    "server.tomcat.max-swallow-size=20MB"
-})
-public class MenuManagementIntegrationTest {
+public class MenuManagementIntegrationTest extends IntegrationTest {
     private static final byte[] JPEG=image(new byte[]{(byte)0xFF,(byte)0xD8,(byte)0xFF,(byte)0xE0},200);
     private static final byte[] PNG=image(new byte[]{(byte)0x89,'P','N','G','\r','\n',0x1A,'\n'},200);
     private static final byte[] WEBP=image("RIFF\1\2\3\4WEBP".getBytes(StandardCharsets.ISO_8859_1),200);
-    @Autowired
-    private WebApplicationContext webApplicationContext;
-    @Autowired
-    private Filter springSecurityFilterChain;
-    @Autowired
-    private JwtService jwtService;
     @Autowired
     private CategoryRepository categoryRepository;
     @Autowired
@@ -64,12 +37,10 @@ public class MenuManagementIntegrationTest {
     @Autowired
     private MenuImageRepository menuImageRepository;
     @Autowired
-    private CafeTableRepository cafeTableRepository;
-    @Autowired
     private CartItemRepository cartItemRepository;
     @Value("${local.server.port}")
     private int port;
-    private MockMvc mockMvc;
+    private TestCafe cafe;
     private String categoryName;
     private Integer categoryId;
     private static byte[] image(byte[] head,int size){
@@ -77,27 +48,21 @@ public class MenuManagementIntegrationTest {
     }
     @BeforeEach
     void setup() throws Exception{
-        mockMvc=MockMvcBuilders.webAppContextSetup(webApplicationContext).addFilters(springSecurityFilterChain).build();
+        cafe=newCafe();
         categoryName="Hot "+UUID.randomUUID();
         categoryId=JsonPath.read(addCategory(categoryName, "مشروبات ساخنة"), "$.id");
     }
-    private String jwt(Role role){
-        AppUsers user=new AppUsers();
-        user.setEmail("staff@smartcafe.test");
-        user.setRole(role);
-        return "Bearer "+jwtService.generateToken(user);
-    }
-    private MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder request,String body){
-        return request.contentType(MediaType.APPLICATION_JSON).content(body);
-    }
     private MockHttpServletRequestBuilder admin(MockHttpServletRequestBuilder request){
-        return request.header("Authorization", jwt(Role.ADMIN));
+        return as(cafe.token(), request);
     }
-    private String ok(RequestBuilder request) throws Exception{
-        return mockMvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+    private MockHttpServletRequestBuilder menu(String path){
+        return get(path).header("X-Cafe", cafe.slug());
+    }
+    private MenuItem item(Integer id){
+        return inCafe(cafe.id(), ()->menuItemRepository.findById(id).orElseThrow());
     }
     private void fails(RequestBuilder request,int status,String error) throws Exception{
-        mockMvc.perform(request).andExpect(status().is(status)).andExpect(jsonPath("$.error").value(error));
+        fails(status, error, request);
     }
     private String categoryJson(String name,String nameAr){
         return "{\"name\":\""+name+"\",\"nameAr\":\""+nameAr+"\"}";
@@ -112,11 +77,11 @@ public class MenuManagementIntegrationTest {
         return JsonPath.read(ok(admin(json(post("/api/item/addnewItem"), itemJson(name, "45.5", image, categoryId)))), "$.id");
     }
     private String upload(byte[] data) throws Exception{
-        return JsonPath.read(ok(multipart("/api/item/uploadImage").file(new MockMultipartFile("file", "x.txt", "text/plain", data)).header("Authorization", jwt(Role.ADMIN))), "$.url");
+        return JsonPath.read(ok(multipart("/api/item/uploadImage").file(new MockMultipartFile("file", "x.txt", "text/plain", data)).header("Authorization", "Bearer "+cafe.token())), "$.url");
     }
     private void uploadFails(byte[] data,String error) throws Exception{
         long count=menuImageRepository.count();
-        fails(multipart("/api/item/uploadImage").file(new MockMultipartFile("file", "x.png", "image/png", data)).header("Authorization", jwt(Role.ADMIN)), 400, error);
+        fails(multipart("/api/item/uploadImage").file(new MockMultipartFile("file", "x.png", "image/png", data)).header("Authorization", "Bearer "+cafe.token()), 400, error);
         assertEquals(count, menuImageRepository.count());
     }
     @Test
@@ -131,7 +96,7 @@ public class MenuManagementIntegrationTest {
             ()->json(put("/api/item/updateItem/"+itemId), itemJson("Latte 2", "50", null, categoryId)),
             ()->put("/api/item/updateAvailability/"+itemId).param("available", "false"),
             ()->delete("/api/item/deleteItem/"+itemId));
-        String user=jwt(Role.USER);
+        String user="Bearer "+newStaff(cafe, "BARISTA");
         for(Supplier<MockHttpServletRequestBuilder> request:requests){
             mockMvc.perform(request.get()).andExpect(status().isUnauthorized());
             mockMvc.perform(request.get().header("Authorization", user)).andExpect(status().isForbidden());
@@ -141,7 +106,7 @@ public class MenuManagementIntegrationTest {
         mockMvc.perform(multipart("/api/item/uploadImage").file(file)).andExpect(status().isUnauthorized());
         mockMvc.perform(multipart("/api/item/uploadImage").file(file).header("Authorization", user)).andExpect(status().isForbidden());
         assertEquals(images, menuImageRepository.count());
-        assertEquals("Latte", menuItemRepository.findById(itemId).orElseThrow().getName());
+        assertEquals("Latte", item(itemId).getName());
         for(Supplier<MockHttpServletRequestBuilder> request:requests){
             mockMvc.perform(admin(request.get())).andExpect(status().isOk());
         }
@@ -149,13 +114,13 @@ public class MenuManagementIntegrationTest {
     @Test
     void publicLists_keepArabic_andHideInternals() throws Exception{
         Integer itemId=addItem("Latte", "latte.jpg");
-        String categories=ok(get("/api/category/getAllCategories"));
+        String categories=ok(menu("/api/category/getAllCategories"));
         assertEquals(List.of("مشروبات ساخنة"), JsonPath.read(categories, "$[?(@.id=="+categoryId+")].nameAr"));
         assertFalse(categories.contains("archived"));
-        String items=ok(get("/api/item/getAllCategories"));
+        String items=ok(menu("/api/item/getAllCategories"));
         assertEquals(List.of("لاتيه"), JsonPath.read(items, "$[?(@.id=="+itemId+")].nameAr"));
         assertFalse(items.contains("archived"));
-        mockMvc.perform(get("/api/item/category/"+categoryId))
+        mockMvc.perform(menu("/api/item/category/"+categoryId))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$", hasSize(1)))
             .andExpect(jsonPath("$[0].image").value("latte.jpg"))
@@ -166,14 +131,14 @@ public class MenuManagementIntegrationTest {
         Integer first=addItem("Latte", null);
         String second=ok(admin(json(post("/api/item/addnewItem"), itemJson("Tea", "20", null, categoryId).replace("\"id\":1,", "\"id\":"+first+",\"archived\":true,"))));
         assertNotEquals(first, JsonPath.<Integer>read(second, "$.id"));
-        assertEquals("Latte", menuItemRepository.findById(first).orElseThrow().getName());
-        mockMvc.perform(get("/api/item/category/"+categoryId)).andExpect(jsonPath("$", hasSize(2)));
+        assertEquals("Latte", item(first).getName());
+        mockMvc.perform(menu("/api/item/category/"+categoryId)).andExpect(jsonPath("$", hasSize(2)));
         String name="Cold "+UUID.randomUUID();
         String category=ok(admin(json(post("/api/category/addCategory"), "{\"id\":"+categoryId+",\"name\":\"  "+name+" \"}")));
         assertNotEquals(categoryId, JsonPath.<Integer>read(category, "$.id"));
         assertEquals(name, JsonPath.read(category, "$.name"));
         assertEquals("", JsonPath.read(category, "$.nameAr"));
-        assertEquals(categoryName, categoryRepository.findById(categoryId).orElseThrow().getName());
+        assertEquals(categoryName, inCafe(cafe.id(), ()->categoryRepository.findById(categoryId).orElseThrow()).getName());
     }
     @Test
     void item_validation() throws Exception{
@@ -193,7 +158,7 @@ public class MenuManagementIntegrationTest {
                 fails(json(request.get(), itemJson("Latte", "10", image, categoryId)), 400, "invalid image");
             }
         }
-        MenuItem untouched=menuItemRepository.findById(itemId).orElseThrow();
+        MenuItem untouched=item(itemId);
         assertEquals("Latte", untouched.getName());
         assertEquals(45.5, untouched.getPrice());
         for(String image:List.of("https://cdn.test/a.png?w=400", "HTTP://cdn.test/a.png", "latte.jpg")){
@@ -231,9 +196,9 @@ public class MenuManagementIntegrationTest {
         fails(admin(delete("/api/category/deleteCategory/"+categoryId)), 400, "category has items, move or delete them first");
         ok(admin(json(put("/api/item/updateItem/"+itemId), itemJson("Latte", "45.5", null, otherId))));
         ok(admin(delete("/api/category/deleteCategory/"+categoryId)));
-        List<Integer> ids=JsonPath.read(ok(get("/api/category/getAllCategories")), "$[*].id");
+        List<Integer> ids=JsonPath.read(ok(menu("/api/category/getAllCategories")), "$[*].id");
         assertFalse(ids.contains(categoryId));
-        assertTrue(categoryRepository.existsById(categoryId));
+        assertTrue(inCafe(cafe.id(), ()->categoryRepository.existsById(categoryId)));
         addCategory(categoryName, "");
     }
     @Test
@@ -245,43 +210,38 @@ public class MenuManagementIntegrationTest {
         mockMvc.perform(admin(put("/api/item/updateAvailability/"+second).param("available", "false")))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.available").value(false));
-        assertEquals(List.of(first, second, third), JsonPath.read(ok(get("/api/item/category/"+categoryId)), "$[*].id"));
+        assertEquals(List.of(first, second, third), JsonPath.read(ok(menu("/api/item/category/"+categoryId)), "$[*].id"));
         addCategory("Later "+UUID.randomUUID(), "");
         ok(admin(json(put("/api/category/updateCategory/"+categoryId), categoryJson(categoryName, "قهوة"))));
         for(String path:List.of("/api/item/getAllCategories", "/api/category/getAllCategories")){
-            List<Integer> ids=JsonPath.read(ok(get(path)), "$[*].id");
+            List<Integer> ids=JsonPath.read(ok(menu(path)), "$[*].id");
             assertEquals(ids.stream().sorted().toList(), ids);
         }
     }
     @Test
     void archivedItem_staysInOldOrders_butCanNotBeAdded() throws Exception{
-        CafeTable table=new CafeTable();
-        table.setNumber(3);
-        table.setSeats(4);
-        table.setStatus("AVAILABLE");
-        table=cafeTableRepository.save(table);
-        String session=ok(post("/api/session/start/"+table.getQrToken()));
-        Integer sessionId=JsonPath.read(session, "$.id");
-        String token=JsonPath.read(session, "$.sessionToken");
+        Guest guest=sitAt(cafe, 3);
         String url=upload(PNG);
         Integer itemId=addItem("Old Latte", url);
-        String add="/api/cart/add/"+sessionId+"/"+itemId;
-        ok(post(add).header("X-Session-Token", token).param("quantity", "1").param("addedBy", "Ahmed").param("note", "بدون سكر"));
-        Integer orderId=JsonPath.read(ok(post("/api/orders/create/"+table.getId()).header("X-Session-Token", token)), "$.id");
+        ok(as(guest, json(post("/api/cart/items"), cartJson(itemId, 1, "Ahmed").replace("no sugar", "بدون سكر"))));
+        Integer orderId=JsonPath.read(ok(as(guest, post("/api/orders"))), "$.id");
+        ok(addToCart(guest, itemId, 1, "Ahmed"));
         ok(admin(delete("/api/item/deleteItem/"+itemId)));
-        MenuItem archived=menuItemRepository.findById(itemId).orElseThrow();
+        MenuItem archived=item(itemId);
         assertTrue(archived.getArchived());
         assertFalse(archived.isAvailable());
-        List<Integer> ids=JsonPath.read(ok(get("/api/item/getAllCategories")), "$[*].id");
+        List<Integer> ids=JsonPath.read(ok(menu("/api/item/getAllCategories")), "$[*].id");
         assertFalse(ids.contains(itemId));
-        mockMvc.perform(get("/api/item/category/"+categoryId)).andExpect(jsonPath("$", hasSize(0)));
-        String items=ok(get("/api/orders/"+orderId+"/items").header("X-Session-Token", token));
-        assertEquals("Old Latte", JsonPath.read(items, "$[0].menuItem.name"));
-        assertEquals("لاتيه", JsonPath.read(items, "$[0].menuItem.nameAr"));
-        assertEquals("بدون سكر", JsonPath.read(items, "$[0].note"));
+        mockMvc.perform(menu("/api/item/category/"+categoryId)).andExpect(jsonPath("$", hasSize(0)));
+        String order=ok(as(guest, get("/api/orders/"+orderId)));
+        assertEquals("Old Latte", JsonPath.read(order, "$.items[0].name"));
+        assertEquals("لاتيه", JsonPath.read(order, "$.items[0].nameAr"));
+        assertEquals("بدون سكر", JsonPath.read(order, "$.items[0].note"));
+        assertEquals(url, JsonPath.read(order, "$.items[0].image"));
         mockMvc.perform(get(url)).andExpect(status().isOk());
-        fails(post(add).header("X-Session-Token", token).param("quantity", "1").param("addedBy", "Ahmed"), 404, "menu item not found");
-        assertTrue(cartItemRepository.findByTableSessionId(sessionId).isEmpty());
+        fails(addToCart(guest, itemId, 1, "Ahmed"), 404, "menu item not found");
+        fails(as(guest, post("/api/orders")), 400, "Old Latte is sold out, please remove it from the cart");
+        assertEquals(1, inCafe(cafe.id(), ()->cartItemRepository.findByTableSessionId(guest.sessionId())).size());
     }
     @Test
     void uploadedImage_isServedByItsRealType() throws Exception{
@@ -313,7 +273,7 @@ public class MenuManagementIntegrationTest {
             body.write(image(PNG, size));
             body.write("\r\n--b--\r\n".getBytes(StandardCharsets.UTF_8));
             HttpResponse<String> response=HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/item/uploadImage"))
-                .header("Authorization", jwt(Role.ADMIN))
+                .header("Authorization", "Bearer "+cafe.token())
                 .header("Content-Type", "multipart/form-data; boundary=b")
                 .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray())).build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(400, response.statusCode());

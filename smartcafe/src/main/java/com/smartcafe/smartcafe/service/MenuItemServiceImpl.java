@@ -4,9 +4,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.regex.Pattern;
+import com.smartcafe.smartcafe.exception.BusinessException;
 import com.smartcafe.smartcafe.model.Category;
 import com.smartcafe.smartcafe.model.MenuImage;
 import com.smartcafe.smartcafe.model.MenuItem;
+import com.smartcafe.smartcafe.model.OptionGroup;
 import com.smartcafe.smartcafe.repository.CategoryRepository;
 import com.smartcafe.smartcafe.repository.MenuImageRepository;
 import com.smartcafe.smartcafe.repository.MenuItemRepository;
@@ -14,13 +16,14 @@ import lombok.AllArgsConstructor;
 @Service 
 @AllArgsConstructor 
 public class MenuItemServiceImpl implements  MenuItemService{
-    private static final String IMAGE_PATH="/api/item/image/";
     private static final int MAX_IMAGE_BYTES=500000;
     private static final Pattern IMAGE=Pattern.compile("(?i)https?://[^\\s\"<>/]+[^\\s\"<>]*|/api/item/image/[a-z0-9-]+|[\\p{L}\\p{N}_][\\p{L}\\p{N}_ .()-]*\\.[a-z0-9]{1,5}");
     private MenuItemRepository menuItemRepository;
     private CategoryRepository categoryRepository;
     private MenuImageRepository menuImageRepository;
+    private MenuImages menuImages;
     @Override
+    @Transactional
     public MenuItem addnewItem(MenuItem menuItem){
         return saveItem(new MenuItem(),menuItem);
     } 
@@ -30,18 +33,20 @@ public class MenuItemServiceImpl implements  MenuItemService{
         MenuItem target=getActiveItem(id);
         String oldImage=target.getImage();
         MenuItem saved=saveItem(target,menuItem);
-        if(oldImage!=null&&oldImage.startsWith(IMAGE_PATH)&&!oldImage.equals(saved.getImage())&&!menuItemRepository.existsByImageAndIdNot(oldImage,id)){
-            menuImageRepository.deleteById(oldImage.substring(IMAGE_PATH.length()));
+        if(oldImage!=null&&!oldImage.equals(saved.getImage())){
+            menuImages.deleteIfUnused(oldImage);
         }
         return saved;
     }
     @Override 
+    @Transactional
     public MenuItem updateAvailability(Integer id,boolean available){
         MenuItem menuItem=getActiveItem(id);
         menuItem.setAvailable(available);
         return menuItemRepository.save(menuItem);
     }
     @Override 
+    @Transactional
     public void deleteItem(Integer id){
         MenuItem menuItem=getActiveItem(id);
         menuItem.setArchived(true);
@@ -57,38 +62,42 @@ public class MenuItemServiceImpl implements  MenuItemService{
         return menuItemRepository.findActiveByCategoryId(categoryid);
     }
     @Override 
+    @Transactional
     public String saveImage(byte[] data){
         if(data.length>MAX_IMAGE_BYTES){
-            throw new RuntimeException("image must be at most 500 KB");
+            throw new BusinessException("image must be at most 500 KB");
         }
-        MenuImage image=new MenuImage();
-        image.setContentType(detectContentType(data));
-        image.setData(data);
-        return IMAGE_PATH+menuImageRepository.save(image).getId();
+        return menuImages.save(detectContentType(data), data);
     }
     @Override 
     public MenuImage getImage(String id){
-        return menuImageRepository.findById(id).orElseThrow(()->new RuntimeException("image not found"));
+        return menuImageRepository.findById(id).orElseThrow(()->BusinessException.notFound("image not found"));
     }
     private MenuItem getActiveItem(Integer id){
-        return menuItemRepository.findById(id).filter(m->!Boolean.TRUE.equals(m.getArchived())).orElseThrow(()->new RuntimeException("menu item not found"));
+        return menuItemRepository.findById(id).filter(m->!Boolean.TRUE.equals(m.getArchived())).orElseThrow(()->BusinessException.notFound("menu item not found"));
     }
     private MenuItem saveItem(MenuItem target,MenuItem body){
-        String name=MenuNames.clean(body.getName());
-        String nameAr=MenuNames.cleanArabic(body.getNameAr());
+        String name=Texts.required(body.getName(), 80, "name");
+        String nameAr=Texts.optional(body.getNameAr(), 80, "name");
         double price=body.getPrice();
-        if(!Double.isFinite(price)||price<=0||price>100000){
-            throw new RuntimeException("price must be between 0 and 100000");
+        if(!Double.isFinite(price)||price>100000||Money.of(price).signum()<=0){
+            throw new BusinessException("price must be between 0 and 100000");
         }
         Integer categoryId=body.getCategory()!=null?body.getCategory().getId():null;
         Category category=categoryId==null?null:categoryRepository.findById(categoryId).orElse(null);
         if(category==null||Boolean.TRUE.equals(category.getArchived())){
-            throw new RuntimeException("category not found");
+            throw BusinessException.notFound("category not found");
         }
         String image=cleanImage(body.getImage());
+        if(image!=null&&menuImages.isUploaded(image)&&!image.equals(target.getImage())&&!menuImages.isOwn(image)){
+            throw new BusinessException("invalid image");
+        }
+        // A client that does not send options leaves them as they are.
+        List<OptionGroup> options=body.getOptions()==null?target.getOptions():MenuOptions.clean(body.getOptions(), target.getOptions());
         target.setName(name);
         target.setNameAr(nameAr);
-        target.setPrice(price);
+        target.setPrice(Money.of(price).doubleValue());
+        target.setOptions(options);
         target.setCategory(category);
         target.setImage(image);
         target.setAvailable(body.isAvailable());
@@ -100,7 +109,7 @@ public class MenuItemServiceImpl implements  MenuItemService{
         }
         String cleaned=image.strip();
         if(cleaned.length()>255||!IMAGE.matcher(cleaned).matches()){
-            throw new RuntimeException("invalid image");
+            throw new BusinessException("invalid image");
         }
         return cleaned;
     }
@@ -115,6 +124,6 @@ public class MenuItemServiceImpl implements  MenuItemService{
         if(head.startsWith("RIFF")&&head.startsWith("WEBP",8)){
             return "image/webp";
         }
-        throw new RuntimeException("image must be JPEG, PNG or WebP");
+        throw new BusinessException("image must be JPEG, PNG or WebP");
     }
 }

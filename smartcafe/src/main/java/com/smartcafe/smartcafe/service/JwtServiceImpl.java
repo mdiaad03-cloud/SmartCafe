@@ -11,50 +11,42 @@ import org.springframework.stereotype.Service;
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
+import java.util.Optional;
 
 @Service
 public class JwtServiceImpl implements JwtService{
-    @Value("${app.jwt.secret:smartcafe-local-dev-jwt-secret-key-min-32-chars!}")
-    private String jwtSecret;
-    @Value("${app.jwt.expiration-ms:86400000}")
-    private Long jwtExpirationMs;
-    private SecretKey getSigningKey(){
-        return Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
+    private static final String VERSION="ver";
+    private final SecretKey signingKey;
+    private final long jwtExpirationMs;
+    public JwtServiceImpl(@Value("${app.jwt.secret:}") String jwtSecret,@Value("${app.jwt.expiration-ms:86400000}") long jwtExpirationMs){
+        byte[] secret=jwtSecret.getBytes(StandardCharsets.UTF_8);
+        if(jwtSecret.isBlank()||secret.length<32){
+            throw new IllegalStateException("app.jwt.secret (APP_JWT_SECRET) must be set and at least 32 bytes long");
+        }
+        this.signingKey=Keys.hmacShaKeyFor(secret);
+        this.jwtExpirationMs=jwtExpirationMs;
     }
     @Override
     public String generateToken(AppUsers users){
         return Jwts.builder()
-                .subject(users.getEmail())
-                .claim("role",users.getRole().name())
+                .subject(String.valueOf(users.getId()))
+                .claim(VERSION,users.currentTokenVersion())
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis()+jwtExpirationMs))
-                .signWith(getSigningKey())
+                .signWith(signingKey)
                 .compact();
     }
-    private Claims extractAllClaims(String token){
-        return Jwts.parser()
-                .verifyWith(getSigningKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
-    }
     @Override
-    public String extractEmail(String token){
-        return extractAllClaims(token).getSubject();
-    }
-    @Override
-    public String extractRole(String token){
-        return extractAllClaims(token).get("role",String.class);
-    }
-    @Override
-    public boolean isTokenValied(String token){
+    public Optional<StaffToken> readToken(String token){
         try{
-            extractAllClaims(token);
-            return true;
+            Claims claims=Jwts.parser().verifyWith(signingKey).build().parseSignedClaims(token).getPayload();
+            Integer version=claims.get(VERSION,Integer.class);
+            if(version==null||claims.getExpiration()==null){
+                return Optional.empty();
+            }
+            return Optional.of(new StaffToken(Integer.valueOf(claims.getSubject()),version));
         }catch(JwtException|IllegalArgumentException e){
-            return false;
+            return Optional.empty();
         }
     }
-
-
 }

@@ -15,9 +15,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import com.smartcafe.smartcafe.config.RateLimit;
+import com.smartcafe.smartcafe.config.RateLimited;
 import com.smartcafe.smartcafe.model.Category;
 import com.smartcafe.smartcafe.model.MenuImage;
 import com.smartcafe.smartcafe.model.MenuItem;
+import com.smartcafe.smartcafe.model.OptionChoice;
+import com.smartcafe.smartcafe.model.OptionGroup;
 import com.smartcafe.smartcafe.service.MenuItemService;
 import lombok.AllArgsConstructor;
 @RestController 
@@ -26,7 +30,17 @@ import lombok.AllArgsConstructor;
 public class MenuItemController {
     private MenuItemService menuItemService;
     public record CategoryRef(Integer id){}
-    public record MenuItemPayload(String name,String nameAr,Double price,String image,Boolean available,CategoryRef category){
+    public record ChoicePayload(String id,String name,String nameAr,Double price){
+        OptionChoice toChoice(){
+            return new OptionChoice(id,name,nameAr,price!=null?price:0);
+        }
+    }
+    public record GroupPayload(String id,String name,String nameAr,Boolean required,Boolean multiple,List<ChoicePayload> choices){
+        OptionGroup toGroup(){
+            return new OptionGroup(id,name,nameAr,Boolean.TRUE.equals(required),Boolean.TRUE.equals(multiple),choices==null?List.of():choices.stream().filter(Objects::nonNull).map(ChoicePayload::toChoice).toList());
+        }
+    }
+    public record MenuItemPayload(String name,String nameAr,Double price,String image,Boolean available,CategoryRef category,List<GroupPayload> options){
         MenuItem toMenuItem(){
             MenuItem menuItem=new MenuItem();
             menuItem.setName(name);
@@ -34,6 +48,7 @@ public class MenuItemController {
             menuItem.setPrice(price!=null?price:0);
             menuItem.setImage(image);
             menuItem.setAvailable(Boolean.TRUE.equals(available));
+            menuItem.setOptions(options==null?null:options.stream().filter(Objects::nonNull).map(GroupPayload::toGroup).toList());
             if(category!=null){
                 menuItem.setCategory(new Category());
                 menuItem.getCategory().setId(category.id());
@@ -57,6 +72,7 @@ public class MenuItemController {
     public void deleteItem(@PathVariable Integer id){
         menuItemService.deleteItem(id);
     }
+    @RateLimited(RateLimit.UPLOAD)
     @PostMapping ("/uploadImage")
     public Map<String,String> uploadImage(@RequestParam("file") MultipartFile file) throws IOException{
         return Map.of("url",menuItemService.saveImage(file.getBytes()));

@@ -1,10 +1,14 @@
 package com.smartcafe.smartcafe.service;
 
+import com.smartcafe.smartcafe.dto.EndedSessionView;
+import com.smartcafe.smartcafe.dto.SessionView;
 import com.smartcafe.smartcafe.model.TableSession;
 
 public interface TableSessionService {
-    TableSession startSession(String qrToken);
-    TableSession getActiveSession(Integer tableId);
-    TableSession endSession(Integer tableId);
-    void checkSessionAccess(TableSession session,String token);
+    SessionView startSession(String qrToken);
+    EndedSessionView endSession(Integer tableId,boolean force);
+    // The session of this token, also after it ended: guests can still read their orders.
+    TableSession getSession(String token);
+    // For guest writes: the session must be active and the cafe must accept orders. Locks the session row.
+    TableSession lockActiveSession(String token);
 }

@@ -2,17 +2,21 @@ package com.smartcafe.smartcafe.config;
 import java.util.Map;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
+import com.smartcafe.smartcafe.model.Cafe;
 import com.smartcafe.smartcafe.model.CafeTable;
 import com.smartcafe.smartcafe.model.Category;
 import com.smartcafe.smartcafe.model.MenuItem;
 import com.smartcafe.smartcafe.repository.CafeTableRepository;
 import com.smartcafe.smartcafe.repository.CategoryRepository;
 import com.smartcafe.smartcafe.repository.MenuItemRepository;
+import com.smartcafe.smartcafe.tenant.TenantContext;
 import lombok.AllArgsConstructor;
 @Component
 @Profile("prod")
 @AllArgsConstructor
+@Order(2)
 public class ProdDataSeeder implements CommandLineRunner {
     private static final Map<String,String> CATEGORY_NAMES_AR = Map.ofEntries(
         Map.entry("Drinks", "مشروبات"),
@@ -49,6 +53,9 @@ public class ProdDataSeeder implements CommandLineRunner {
     private final CafeTableRepository cafeTableRepository;
     @Override
     public void run(String... args) {
+        TenantContext.run(Cafe.FIRST_ID, this::seedFirstCafe);
+    }
+    private void seedFirstCafe() {
         if (categoryRepository.count() == 0 && menuItemRepository.count() == 0) {
             seedMenu();
         }
