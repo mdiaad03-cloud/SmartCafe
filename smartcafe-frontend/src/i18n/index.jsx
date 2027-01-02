@@ -32,11 +32,11 @@ function createI18n(lang, setLang) {
     if (!message) {
       return t(fallbackKey);
     }
-    if (lang === "en") {
-      return message;
-    }
     if (SERVER_ERRORS[message]) {
       return t(SERVER_ERRORS[message]);
+    }
+    if (lang === "en") {
+      return message;
     }
     for (const [pattern, key] of ITEM_ERRORS) {
       const match = pattern.exec(message);

@@ -167,7 +167,7 @@ describe("table actions", () => {
     open("/menu");
     const button = await screen.findByRole("button", { name: "Ask for the bill" });
     await act(async () => fireEvent.click(button));
-    expect(screen.getByRole("alert")).toHaveTextContent("too many requests");
+    expect(screen.getByRole("alert")).toHaveTextContent("Too many requests.");
     expect(screen.getByRole("button", { name: "Ask for the bill" })).toBeEnabled();
   });
 });

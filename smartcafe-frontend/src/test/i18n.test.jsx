@@ -73,6 +73,7 @@ describe("useI18n", () => {
 
     const english = hook("en").current;
     expect(english.errorText("boom", "error.addItem")).toBe("boom");
+    expect(english.errorText("table is not open", "code.failed")).toBe("This table isn't open yet. Ask the cashier to open it and give you the code.");
     expect(english.errorText("Latte is sold out", "error.addItem", items)).toBe("Latte is sold out");
   });
 });

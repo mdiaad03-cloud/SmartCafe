@@ -5,20 +5,17 @@ import { MemoryRouter } from "react-router-dom";
 import ReportsPage from "../pages/ReportsPage";
 import StaffPage from "../pages/StaffPage";
 import SettingsPage from "../pages/SettingsPage";
-import SuperPage from "../pages/SuperPage";
 import StaffBookingsPage from "../pages/StaffBookingsPage";
 import { change, daySeries, hourSeries, presetRange, summaryText, validRange } from "../components/Dashboard/reportData";
 import { businessDate, waNumber } from "../components/Dashboard/format";
 import { getOrdersCsv, getSummary } from "../services/reportService";
 import { createStaff, getStaff, updateStaff } from "../services/staffService";
 import { getSettings, saveSettings } from "../services/settingsService";
-import { getCafes, getOverview, getPayments, recordPayment, updateCafe } from "../services/adminService";
 import { cancelBooking, getBookings } from "../services/bookingService";
 
 vi.mock("../services/reportService", () => ({ getSummary: vi.fn(), getOrdersCsv: vi.fn() }));
 vi.mock("../services/staffService", () => ({ getStaff: vi.fn(), createStaff: vi.fn(), updateStaff: vi.fn() }));
 vi.mock("../services/settingsService", () => ({ getSettings: vi.fn(), saveSettings: vi.fn(), getCafe: vi.fn() }));
-vi.mock("../services/adminService", () => ({ getOverview: vi.fn(), getCafes: vi.fn(), updateCafe: vi.fn(), recordPayment: vi.fn(), getPayments: vi.fn() }));
 vi.mock("../services/bookingService", () => ({ getBookings: vi.fn(), cancelBooking: vi.fn() }));
 vi.mock("../services/menuAdminService", () => ({ uploadImage: vi.fn() }));
 
@@ -255,76 +252,5 @@ describe("staff bookings", () => {
     fireEvent.click(dialog().getByRole("button", { name: "Yes, I'm sure" }));
     await waitFor(() => expect(cancelBooking).toHaveBeenCalledWith(3));
     await waitFor(() => expect(screen.queryByRole("button", { name: /cancel booking/i })).toBeNull());
-  });
-});
-
-describe("platform page", () => {
-  const cafe = {
-    id: 5,
-    slug: "demo",
-    name: "Demo",
-    nameAr: "ديمو",
-    phone: "01012345678",
-    ownerName: "Mona",
-    ownerEmail: "m@demo.co",
-    status: "ACTIVE",
-    plan: "BASIC",
-    trial: false,
-    active: true,
-    daysLeft: 12,
-    tables: 8,
-    ordersLast30: 240,
-    lastOrderAt: "2027-01-01T10:00:00",
-  };
-
-  beforeEach(() => {
-    signIn("SUPER_ADMIN");
-    getOverview.mockResolvedValue({ cafes: 10, paying: 6, trials: 3, expired: 1, suspended: 0, mrr: 5000, revenueThisMonth: 4200, signupsThisMonth: 2 });
-    getCafes.mockResolvedValue([cafe]);
-    getPayments.mockResolvedValue([{ id: 1, months: 2, amount: 598, method: "INSTAPAY", note: "ref 12", createdAt: "2026-12-01T09:00:00" }]);
-    updateCafe.mockResolvedValue({});
-    recordPayment.mockResolvedValue({});
-  });
-
-  it("shows the goal and searches", async () => {
-    show(<SuperPage />);
-    expect(await screen.findByRole("progressbar")).toHaveAttribute("aria-valuenow", "25");
-    expect(screen.getByText("15,000 EGP to go")).toBeInTheDocument();
-    expect(screen.getByText("12 days left")).toBeInTheDocument();
-    expect(screen.getByText("Last order: 01/01/2027")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Message Demo on WhatsApp" })).toHaveAttribute("href", "https://wa.me/201012345678");
-    type("Search by name, phone or email", "demo");
-    await waitFor(() => expect(getCafes).toHaveBeenLastCalledWith("demo", expect.anything()));
-  });
-
-  it("suspends and changes plan only after confirming", async () => {
-    show(<SuperPage />);
-    fireEvent.click(await screen.findByRole("button", { name: "Suspend Demo" }));
-    expect(updateCafe).not.toHaveBeenCalled();
-    fireEvent.click(dialog().getByRole("button", { name: "Yes, I'm sure" }));
-    await waitFor(() => expect(updateCafe).toHaveBeenLastCalledWith(5, { status: "SUSPENDED", plan: "BASIC" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    fireEvent.change(screen.getByLabelText("Plan of Demo"), { target: { value: "PRO" } });
-    fireEvent.click(dialog().getByRole("button", { name: "Yes, I'm sure" }));
-    await waitFor(() => expect(updateCafe).toHaveBeenLastCalledWith(5, { status: "ACTIVE", plan: "PRO" }));
-  });
-
-  it("records a payment with the plan price prefilled and shows history", async () => {
-    show(<SuperPage />);
-    fireEvent.click(await screen.findByRole("button", { name: "Record a payment for Demo" }));
-    expect(screen.getByLabelText("Amount (EGP)")).toHaveValue("299");
-    type("Months", "3");
-    expect(screen.getByLabelText("Amount (EGP)")).toHaveValue("897");
-    type("Months", "13");
-    fireEvent.click(dialog().getByRole("button", { name: "Record payment" }));
-    expect(dialog().getByRole("alert")).toHaveTextContent("1 to 12");
-    type("Months", "3");
-    type("Method", "INSTAPAY");
-    type("Note", "ref 9");
-    fireEvent.click(dialog().getByRole("button", { name: "Record payment" }));
-    await waitFor(() => expect(recordPayment).toHaveBeenCalledWith(5, { months: 3, amount: 897, method: "INSTAPAY", note: "ref 9" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Payments of Demo" }));
-    expect(await screen.findByText("2 month(s) · InstaPay")).toBeInTheDocument();
-    expect(screen.getByRole("dialog")).toHaveTextContent("598 EGP");
   });
 });

@@ -4,7 +4,9 @@ Public entry point https://smartcafe-web.smartcafe-frontend.workers.dev/
 and demo menu https://smartcafe-web.smartcafe-frontend.workers.dev/c/demo
 
 The Worker serves the bundled SPA and forwards /api/* to the existing HTTPS Render API.
-There is one database. No backend secrets are needed for this deployment.
+There is one database. The Worker needs one secret, EDGE_SECRET (random, 32+ bytes): `npx.cmd wrangler@4 secret put EDGE_SECRET`.
+The API holds only its SHA-256, in app.edge.secret-sha256 (application-prod.properties, or env APP_EDGE_SECRET_SHA256).
+Change both together, otherwise all guests share one rate limit. Never write the key itself anywhere.
 Open the dashboard on this hostname when generating new QR codes. Existing printed
 onrender.com links still point at Render. Browser storage and sessions are per origin.
 

@@ -45,6 +45,12 @@ export async function fetchMe(signal) {
   return data;
 }
 
+export async function updateProfile(name) {
+  const { data } = await api.put("/api/auth/profile", { name });
+  saveAuth(data);
+  return data;
+}
+
 export async function changePassword(currentPassword, newPassword) {
   const { data } = await api.post("/api/auth/change-password", { currentPassword, newPassword });
   saveAuth(data);
@@ -61,6 +67,12 @@ export function getToken() {
 
 export function getEmail() {
   return readStorage(EMAIL_KEY);
+}
+
+// "" when nobody typed a real name: seeded accounts are called "Admin".
+export function getUserName() {
+  const name = (readStorage(NAME_KEY) || "").trim();
+  return name.toLowerCase() === "admin" ? "" : name;
 }
 
 export function getCafeStatus() {

@@ -5,7 +5,9 @@ import { errorKey } from "../components/Dashboard/errors";
 import { getRole, login, STAFF_ROLES } from "../services/authService";
 import { useI18n } from "../i18n";
 
-// The role decides what the dashboard shows; every staff role lands there.
+// The platform owner lands on the platform page, every other role on the dashboard.
+const homeOf = (role) => (role === "SUPER_ADMIN" ? "/super" : "/dashboard");
+
 function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -14,10 +16,11 @@ function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
-  const from = location.state?.from || "/dashboard";
+  const from = location.state?.from;
+  const role = getRole();
 
-  if (STAFF_ROLES.includes(getRole())) {
-    return <Navigate to={from} replace />;
+  if (STAFF_ROLES.includes(role)) {
+    return <Navigate to={from || homeOf(role)} replace />;
   }
 
   async function handleSubmit(event) {
@@ -29,8 +32,8 @@ function LoginPage() {
     setLoading(true);
     setError(null);
     try {
-      await login(email, password);
-      navigate(from, { replace: true });
+      const view = await login(email, password);
+      navigate(from || homeOf(view.role), { replace: true });
     } catch (err) {
       setError(err.response?.status === 401 ? "own.auth.invalid" : errorKey(err));
       setLoading(false);

@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ErrorNote, PasswordField, primaryButton, TextField } from "../components/Dashboard/ui";
 import { errorKey } from "../components/Dashboard/errors";
 import { signup } from "../services/signupService";
+import { isEmail, isPhone } from "../utils/contact";
 import { autoDir } from "../utils/dir";
 import { useI18n } from "../i18n";
 
@@ -11,8 +12,8 @@ const EMPTY = { cafeName: "", ownerName: "", phone: "", email: "", password: "",
 function problem(form) {
   if (!form.cafeName.trim()) return "own.signup.errCafe";
   if (!form.ownerName.trim()) return "own.signup.errOwner";
-  if (!/^\+?\d{10,15}$/.test(form.phone.replace(/[\s()-]/g, ""))) return "own.signup.errPhone";
-  if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) return "own.signup.errEmail";
+  if (!isPhone(form.phone)) return "own.signup.errPhone";
+  if (!isEmail(form.email)) return "own.signup.errEmail";
   return form.password.length < 8 || form.password.length > 72 ? "own.signup.errPassword" : null;
 }
 

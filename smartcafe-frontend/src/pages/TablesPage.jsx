@@ -66,13 +66,12 @@ function TablesPage() {
 
   const load = useCallback(async (signal) => {
     try {
-      const [list, openCodes] = await Promise.all([
+      const [list] = await Promise.all([
         getTables(signal),
-        // A failed codes request keeps the codes already shown.
-        booking ? getTableCodes(signal).catch(() => null) : null,
+        // A failed codes request shows none: an old code could belong to an ended session.
+        booking && getTableCodes(signal).catch(() => []).then((open) => setCodes(Object.fromEntries(open.map(({ tableId, code }) => [tableId, code])))),
       ]);
       setTables(list);
-      if (openCodes) setCodes(Object.fromEntries(openCodes.map(({ tableId, code }) => [tableId, code])));
       setStatus("ready");
     } catch {
       if (!signal?.aborted) setStatus((s) => (s === "ready" ? s : "error"));

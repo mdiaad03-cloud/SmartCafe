@@ -10,6 +10,23 @@ export async function getCafes(query, signal) {
   return data;
 }
 
+// Answers {cafe, email, password}; the password is never available again.
+export async function createCafe({ cafeName, ownerName, phone, email, plan }) {
+  const { data } = await api.post("/api/admin/cafes", { cafeName, ownerName, phone, email, plan });
+  return data;
+}
+
+// A new password for the owner, or a new owner when the cafe has none. Answers {email, password}.
+export async function giveOwnerAccess(id, { ownerName, email } = {}) {
+  const { data } = await api.post(`/api/admin/cafes/${id}/owner-access`, { ownerName, email });
+  return data;
+}
+
+export async function getActivity(id, signal) {
+  const { data } = await api.get(`/api/admin/cafes/${id}/activity`, { signal });
+  return data;
+}
+
 export async function updateCafe(id, { status, plan }) {
   const { data } = await api.put(`/api/admin/cafes/${id}`, { status, plan });
   return data;

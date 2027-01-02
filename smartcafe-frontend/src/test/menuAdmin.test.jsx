@@ -192,7 +192,7 @@ describe("item dialog", () => {
     await pickPhoto();
     click("Save");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("category not found");
+    expect(await screen.findByRole("alert")).toHaveTextContent("That category was not found.");
     expect(screen.getByLabelText("Arabic name")).toHaveValue("  قهوة  ");
     expect(screen.getByLabelText("Price (EGP)")).toHaveValue("٤٥٫٥");
 

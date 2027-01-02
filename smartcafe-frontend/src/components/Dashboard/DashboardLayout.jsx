@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { ADMIN_ROLES, BOOKING_ROLES, fetchMe, getCafeStatus, getRole, logout, STAFF_ROLES } from "../../services/authService";
+import { ADMIN_ROLES, BOOKING_ROLES, fetchMe, getCafeStatus, getRole, getUserName, logout, STAFF_ROLES } from "../../services/authService";
 import { getCafe } from "../../services/settingsService";
 import { assetUrl } from "../../utils/assets";
 import { useI18n } from "../../i18n";
-import Banner from "./Banner";
+import Banner, { isLocked } from "./Banner";
 import ServiceStrip from "./ServiceStrip";
 import { DashboardContext } from "./context";
 import { useLiveOrders } from "./useLiveOrders";
@@ -65,6 +65,7 @@ function DashboardLayout() {
   const navigate = useNavigate();
   const { t, lang } = useI18n();
   const role = getRole();
+  const userName = getUserName();
   const [status, setStatus] = useState(getCafeStatus);
   const [cafe, setCafe] = useState(null);
   const live = useLiveOrders();
@@ -91,6 +92,7 @@ function DashboardLayout() {
     [cafe, status, live.orders, live.loading, live.failed, live.updateOrder, reloadCafe]
   );
 
+  const locked = isLocked(status, role, pathname);
   const brand = cafe || status;
   const cafeName = brand ? (lang === "ar" ? brand.nameAr || brand.name : brand.name || brand.nameAr) : t("own.brand");
 
@@ -113,7 +115,10 @@ function DashboardLayout() {
             )}
             <div className="min-w-0">
               <p className="font-display font-extrabold text-ink truncate"><bdi>{cafeName}</bdi></p>
-              <p className="text-[11px] text-muted">{t(`own.role.${role}`)}</p>
+              <p className="text-[11px] text-muted">
+                {userName && <><bdi>{userName}</bdi> · </>}
+                {t(`own.role.${role}`)}
+              </p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -152,11 +157,11 @@ function DashboardLayout() {
 
       <div className="container max-md:!px-4 pt-4 pb-28 md:pb-10 print:p-0">
         <div className="print:hidden">
-          <Banner status={status} />
+          <Banner status={status} locked={locked} />
           <ServiceStrip requests={live.requests} ringing={live.ringing} onSilence={live.silence} onDone={live.removeRequest} />
         </div>
         <DashboardContext.Provider value={value}>
-          <Outlet />
+          {!locked && <Outlet />}
         </DashboardContext.Provider>
       </div>
     </div>

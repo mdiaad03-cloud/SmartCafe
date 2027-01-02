@@ -91,6 +91,7 @@ const MESSAGES = [
   "invalid payment method",
   "wrong table code",
   "table is not open",
+  "platform cafe has no separate owner",
 ];
 
 // Technical names stay Latin in Arabic too.
@@ -112,7 +113,7 @@ describe("server errors in Arabic", () => {
     const key = errorKey({ response: { status: 400, data: { error: message } } }, NONE);
     expect(dictionaries.ar[key], key).toBeTruthy();
     expect(latin(t(key)), t(key)).toBe(false);
-    expect(dictionaries.en[key], key).toBeTruthy();
+    expect(dictionaries.en[key], key).toMatch(/^[A-Z]/);
   });
 
   it("translates the messages that name a menu item", () => {

@@ -6,7 +6,7 @@ import api from "../services/api";
 import LoginPage from "../pages/LoginPage";
 import SignupPage from "../pages/SignupPage";
 import AdminRoute from "../components/AdminRoute/AdminRoute";
-import { BOOKING_ROLES, getRole, isAdmin, STAFF_ROLES } from "../services/authService";
+import { BOOKING_ROLES, getRole, isAdmin, STAFF_ROLES, SUPER_ROLES } from "../services/authService";
 
 vi.mock("../services/api", () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }));
 
@@ -26,6 +26,7 @@ const show = (start, roles) =>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/dashboard" element={<AdminRoute roles={STAFF_ROLES}><p>Orders board</p></AdminRoute>} />
+        <Route path="/super" element={<AdminRoute roles={SUPER_ROLES}><p>Platform page</p></AdminRoute>} />
         <Route path="/dashboard/menu" element={<AdminRoute roles={roles}><p>Secret page</p></AdminRoute>} />
       </Routes>
     </MemoryRouter>
@@ -55,16 +56,30 @@ describe("login", () => {
     expect(localStorage.getItem("smartcafe_token")).toBeNull();
   });
 
-  it.each(["ADMIN", "CASHIER", "BARISTA", "SUPER_ADMIN"])("opens the dashboard for %s", async (role) => {
+  it.each([
+    ["ADMIN", "/login", "Orders board"],
+    ["CASHIER", "/login", "Orders board"],
+    ["BARISTA", "/login", "Orders board"],
+    ["SUPER_ADMIN", "/login", "Platform page"],
+    ["SUPER_ADMIN", "/dashboard", "Orders board"],
+  ])("sends %s from %s to the right page", async (role, start, page) => {
     const token = fakeToken(3600);
     api.post.mockResolvedValueOnce({ data: { token, email: "a@b.co", name: "A", role, cafe: { slug: "demo" } } });
-    show("/login");
+    show(start);
     type("Email", "a@b.co");
     type("Password", "right-one");
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    expect(await screen.findByText("Orders board")).toBeInTheDocument();
+    expect(await screen.findByText(page)).toBeInTheDocument();
     expect(localStorage.getItem("smartcafe_token")).toBe(token);
     expect(localStorage.getItem("smartcafe_role")).toBe(role);
+  });
+});
+
+describe("already signed in", () => {
+  it.each([["ADMIN", "Orders board"], ["SUPER_ADMIN", "Platform page"]])("%s skips the login page", (role, page) => {
+    signIn(role);
+    show("/login");
+    expect(screen.getByText(page)).toBeInTheDocument();
   });
 });
 

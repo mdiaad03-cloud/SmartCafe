@@ -14,6 +14,7 @@ import { acknowledge, diffOrders, emptyMemory, unacked, waitingCount } from "../
 import { alarm, chime } from "../components/Dashboard/sound";
 import { confirmPayment, getOrders, updateOrderStatus } from "../services/orderService";
 import { deleteTable, endSession, getTableCodes, getTableQrCodes, getTables, openTable, rotateQr } from "../services/tableService";
+import { fetchMe } from "../services/authService";
 import { finishServiceRequest, getServiceRequests } from "../services/serviceRequestService";
 
 vi.mock("../services/orderService", () => ({ getOrders: vi.fn(), updateOrderStatus: vi.fn(), confirmPayment: vi.fn() }));
@@ -296,6 +297,17 @@ describe("role navigation", () => {
     expect(Boolean(screen.queryByRole("link", { name: "Platform" }))).toBe(platform);
     expect(await screen.findByText("Demo")).toBeInTheDocument();
   });
+
+  it.each([["Mona", "Mona · Owner"], ["Admin", "Owner"], ["", "Owner"]])("shows the user name %j beside the role", async (name, line) => {
+    signIn("ADMIN");
+    localStorage.setItem("smartcafe_user_name", name);
+    render(
+      <MemoryRouter initialEntries={["/dashboard"]}>
+        <DashboardLayout />
+      </MemoryRouter>
+    );
+    expect((await screen.findByText("Demo")).closest("div")).toHaveTextContent(`Demo${line}`);
+  });
 });
 
 describe("subscription banner", () => {
@@ -318,6 +330,62 @@ describe("subscription banner", () => {
     render(<Banner status={status} />);
     expect(screen.getByRole("link").getAttribute("href")).toMatch(/^https:\/\/wa\.me\/201012345678\?text=/);
     vi.unstubAllEnvs();
+  });
+});
+
+describe("lock screen", () => {
+  const ok = { name: "Demo", active: true, status: "ACTIVE", trial: false, daysLeft: 20, paidUntil: "2099-01-01" };
+  const expired = { ...ok, active: false, daysLeft: -9, paidUntil: "2020-01-01" };
+  const suspended = { ...ok, active: false, status: "SUSPENDED" };
+  const open = async (role, path, cafe) => {
+    signIn(role);
+    vi.stubEnv("VITE_SUPPORT_WHATSAPP", "01012345678");
+    fetchMe.mockResolvedValueOnce({ cafe });
+    await act(async () =>
+      render(
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/dashboard" element={<DashboardLayout />}>
+              <Route index element={<p>The page</p>} />
+              <Route path="menu" element={<p>The page</p>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      )
+    );
+  };
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([
+    ["ADMIN", "/dashboard/menu", expired, "Your subscription has ended"],
+    ["CASHIER", "/dashboard", suspended, "Your account is stopped"],
+    ["ADMIN", "/dashboard/menu", suspended, "Your account is stopped"],
+  ])("replaces the page for %s on %s", async (role, path, cafe, title) => {
+    await open(role, path, cafe);
+    const card = within(screen.getByRole("alert"));
+    expect(card.getByRole("heading", { level: 1, name: title })).toBeInTheDocument();
+    expect(decodeURIComponent(card.getByRole("link", { name: "Message support on WhatsApp" }).href)).toMatch(/wa\.me\/201012345678.*Demo/);
+    expect(screen.queryByText("The page")).toBeNull();
+    expect(screen.getByRole("navigation", { name: "Dashboard sections" })).toBeInTheDocument();
+    expect(button("Log out")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["ADMIN", "/dashboard", expired, "Guests can't order until you renew."],
+    ["SUPER_ADMIN", "/dashboard/menu", expired, "Guests can't order until you renew."],
+    ["SUPER_ADMIN", "/dashboard", suspended, "This account is suspended"],
+  ])("leaves the page to %s on %s, under the banner", async (role, path, cafe, banner) => {
+    await open(role, path, cafe);
+    expect(screen.getByText("The page")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(banner);
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+  });
+
+  it("unlocks on a reload after the cafe is active again, without a new login", async () => {
+    localStorage.setItem("smartcafe_staff_cafe", JSON.stringify(suspended));
+    await open("ADMIN", "/dashboard/menu", ok);
+    expect(screen.getByText("The page")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 
@@ -422,6 +490,17 @@ describe("tables", () => {
     expect(button("Open table 2")).toBeEnabled();
     expect(screen.queryByText("Current table code")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("drops the codes when a refresh can not load them, and keeps the tables", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    getTableCodes.mockResolvedValueOnce([{ tableId: 1, code: "4829" }]).mockRejectedValue(new Error("offline"));
+    show();
+    expect(await screen.findByText("4829")).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(8000));
+    expect(getTableCodes).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("4829")).toBeNull();
+    expect(screen.getByText("1 of 2 occupied")).toBeInTheDocument();
   });
 
   it("replaces a QR code only after a warning", async () => {

@@ -21,6 +21,7 @@ const StaffPage = lazy(() => import("../pages/StaffPage"));
 const QrCodesPage = lazy(() => import("../pages/QrCodesPage"));
 const SettingsPage = lazy(() => import("../pages/SettingsPage"));
 const SuperPage = lazy(() => import("../pages/SuperPage"));
+const SuperCafePage = lazy(() => import("../pages/SuperCafePage"));
 
 const page = (element) => <Suspense fallback={<PageLoading />}>{element}</Suspense>;
 const guarded = (roles, element) => <AdminRoute roles={roles}>{page(element)}</AdminRoute>;
@@ -44,6 +45,7 @@ const ownerRoutes = [
     <Route path="settings" element={page(<SettingsPage />)} />
   </Route>,
   <Route key="super" path="/super" element={guarded(SUPER_ROLES, <SuperPage />)} />,
+  <Route key="super-cafe" path="/super/cafes/:id" element={guarded(SUPER_ROLES, <SuperCafePage />)} />,
 ];
 
 export default ownerRoutes;

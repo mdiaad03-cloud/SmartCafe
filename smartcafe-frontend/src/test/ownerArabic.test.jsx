@@ -12,7 +12,7 @@ import { getSummary } from "../services/reportService";
 import { getStaff } from "../services/staffService";
 import { getMenuItems, getCategories } from "../services/menuService";
 import { getTables, getTableQrCodes, getTableCodes } from "../services/tableService";
-import { getOverview, getCafes } from "../services/adminService";
+import { getActivity, getCafes, getOverview, getPayments } from "../services/adminService";
 
 vi.mock("../services/orderService", () => ({ getOrders: vi.fn(), updateOrderStatus: vi.fn(), confirmPayment: vi.fn() }));
 vi.mock("../services/serviceRequestService", () => ({ getServiceRequests: vi.fn(), finishServiceRequest: vi.fn() }));
@@ -21,7 +21,7 @@ vi.mock("../services/reportService", () => ({ getSummary: vi.fn(), getOrdersCsv:
 vi.mock("../services/staffService", () => ({ getStaff: vi.fn(), createStaff: vi.fn(), updateStaff: vi.fn() }));
 vi.mock("../services/menuService", () => ({ getMenuItems: vi.fn(), getCategories: vi.fn() }));
 vi.mock("../services/tableService", () => ({ getTables: vi.fn(), getTableQrCodes: vi.fn(), getTableCodes: vi.fn() }));
-vi.mock("../services/adminService", () => ({ getOverview: vi.fn(), getCafes: vi.fn() }));
+vi.mock("../services/adminService", () => ({ getActivity: vi.fn(), getCafes: vi.fn(), getOverview: vi.fn(), getPayments: vi.fn() }));
 vi.mock("../services/guestService", () => ({ getCafe: vi.fn().mockResolvedValue(null), getBill: vi.fn(), callTable: vi.fn() }));
 vi.mock("../services/authService", async (original) => ({ ...(await original()), fetchMe: vi.fn().mockResolvedValue({}) }));
 
@@ -90,7 +90,29 @@ describe("Arabic owner screens show no Latin text or missing keys", () => {
   it("/super", async () => {
     signIn("SUPER_ADMIN");
     open("/super");
-    expect(await screen.findByText("مفيش كافيهات.")).toBeInTheDocument();
+    expect(await screen.findByText(/مفيش كافيهات لسه/)).toBeInTheDocument();
+    expect(screen.getByText("أهلًا بيك")).toBeInTheDocument();
+    expect(leftovers()).toEqual([]);
+  });
+
+  it("/super with cafes, the add dialog and a cafe's page", async () => {
+    signIn("SUPER_ADMIN");
+    localStorage.setItem("smartcafe_user_name", "محمد");
+    const platformCafe = { ...cafe, id: 5, name: "Mona", nameAr: "كافيه منى", ownerName: "منى", status: "ACTIVE", plan: "PRO", trial: true, active: true, paidUntil: "2027-01-04", daysLeft: 2, createdAt: "2026-12-01T10:00:00" };
+    getCafes.mockResolvedValue([platformCafe, { ...platformCafe, id: 1, nameAr: "سمارت كافيه" }]);
+    getPayments.mockResolvedValue([{ id: 1, months: 1, amount: 599, method: "CASH", createdAt: "2026-12-01T10:00:00" }]);
+    getActivity.mockResolvedValue({ today: { date: "2027-01-02", revenue: 50, orders: 1 }, unpaidToday: 0, cancelledToday: 0, days: [{ date: "2027-01-02", revenue: 50, orders: 1 }], topItems: [{ name: "Latte", nameAr: "لاتيه", quantity: 3 }] });
+    open("/super");
+    expect(await screen.findByRole("heading", { name: "محتاج متابعة" })).toBeInTheDocument();
+    expect(screen.getByText("أهلًا، محمد")).toBeInTheDocument();
+    expect(leftovers()).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "أضف كافيه" }));
+    expect(screen.getByText("الكافيه بيبدأ بتجربة 14 يوم.")).toBeInTheDocument();
+    expect(leftovers()).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "رجوع" }));
+    fireEvent.click(screen.getByRole("link", { name: "تابع الكافيه: كافيه منى" }));
+    expect(await screen.findByText("لاتيه")).toBeInTheDocument();
+    expect(await screen.findByText("1 شهر · كاش")).toBeInTheDocument();
     expect(leftovers()).toEqual([]);
   });
 

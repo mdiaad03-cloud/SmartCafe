@@ -401,6 +401,7 @@ export default {
   "api.cafeName": "اكتب اسم الكافيه.",
   "api.amount": "المبلغ من 0 لـ1000000.",
   "api.months": "عدد الشهور من 1 لـ12.",
+  "api.platformCafeOwner": "كافيه الديمو بتاع المنصة ومالوش حساب صاحب منفصل.",
   "api.plan": "الباقة مش صح.",
   "api.status": "الحالة مش صح.",
   "api.role": "الصلاحية مش صح.",
