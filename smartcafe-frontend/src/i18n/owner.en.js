@@ -60,7 +60,7 @@ export default {
   "own.lock.contact": "Message support on WhatsApp",
   "own.banner.trial": "{n} days left in your free trial",
   "own.banner.trialLast": "Today is the last day of your free trial",
-  "own.banner.renew": "{n} days until your subscription renews",
+  "own.banner.renew": "{n} days left in your subscription",
   "own.banner.renewLast": "Your subscription ends today",
   "own.banner.grace": "Your subscription ended. Renew within a few days so ordering doesn't stop.",
   "own.banner.expired": "Your subscription has ended. Guests can't order until you renew.",

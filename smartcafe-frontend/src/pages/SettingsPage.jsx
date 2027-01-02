@@ -9,6 +9,7 @@ import { ADMIN_ROLES, changePassword, hasRole } from "../services/authService";
 import { preparePhoto } from "../utils/image";
 import { assetUrl } from "../utils/assets";
 import { readableAccent } from "../utils/contrast";
+import { dayMonthYear } from "../utils/date";
 import { autoDir } from "../utils/dir";
 import { useI18n } from "../i18n";
 
@@ -85,7 +86,7 @@ function SubscriptionCard({ subscription }) {
         {subscription.paidUntil && (
           <div>
             <dt className="text-xs text-muted">{t("own.set.subEnds")}</dt>
-            <dd dir="ltr" className="font-bold text-ink rtl:text-right">{subscription.paidUntil}</dd>
+            <dd dir="ltr" className="font-bold text-ink rtl:text-right">{dayMonthYear(subscription.paidUntil)}</dd>
           </div>
         )}
       </dl>

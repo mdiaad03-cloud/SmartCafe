@@ -327,7 +327,7 @@ describe("subscription banner", () => {
     expect(bannerKind({ ...status, daysLeft: 3, trial: true }, "2027-01-01")).toBe("trial");
     vi.stubEnv("VITE_SUPPORT_WHATSAPP", "01012345678");
     const { rerender } = render(<Banner status={{ ...status, daysLeft: 7 }} />);
-    expect(screen.getByRole("status")).toHaveTextContent("7 days until your subscription renews");
+    expect(screen.getByRole("status")).toHaveTextContent("7 days left in your subscription");
     expect(screen.getByRole("link")).toBeInTheDocument();
     rerender(<Banner status={{ ...status, daysLeft: 0 }} />);
     expect(screen.getByRole("status")).toHaveTextContent("Your subscription ends today");
@@ -402,7 +402,7 @@ describe("lock screen", () => {
   it("only reminds a paid cafe with 5 days left", async () => {
     await open("ADMIN", "/dashboard/menu", { ...ok, daysLeft: 5 });
     expect(screen.getByText("The page")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("5 days until your subscription renews");
+    expect(screen.getByRole("status")).toHaveTextContent("5 days left in your subscription");
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

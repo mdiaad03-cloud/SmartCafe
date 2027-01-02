@@ -88,7 +88,7 @@ describe("resilience", () => {
     const card = await screen.findByRole("region", { name: "الاشتراك والتجديد" });
     expect(card).toHaveTextContent("برو");
     expect(card).toHaveTextContent("تجربة");
-    expect(card).toHaveTextContent("2027-01-16");
+    expect(card).toHaveTextContent("16/01/2027");
     expect(card).toHaveTextContent("01068646465");
     expect(card).toHaveTextContent("إنستاباي");
   });
