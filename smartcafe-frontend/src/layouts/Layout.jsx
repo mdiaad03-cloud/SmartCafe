@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import Navbar from "../components/Navbar/Navbar";
 import Footer from "../components/Footer/Footer";
 import PageLoading from "../components/PageLoading/PageLoading";
@@ -11,6 +11,8 @@ const QrScannerModal = lazy(() => import("../components/QrScannerModal/QrScanner
 
 function GuestShell({ tableNumber, cartCount, onSaveSession }) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const isDemoPreview = /^\/c\/demo(\/|$)/.test(pathname);
   const { cafe, closed } = useCafe();
   const { t, itemName } = useI18n();
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -46,6 +48,21 @@ function GuestShell({ tableNumber, cartCount, onSaveSession }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-cream" style={accent ? { "--color-coral": accent } : undefined}>
+      {isDemoPreview && (
+        <div className="bg-ink text-white text-xs">
+          <div className="container max-md:!px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold text-white/90">{t("demo.bar")}</span>
+            <div className="flex items-center gap-2">
+              <Link to="/" className="inline-flex items-center min-h-[36px] rounded-full border border-white/25 px-3 font-semibold text-white hover:bg-white/10">
+                {t("demo.home")}
+              </Link>
+              <Link to="/signup" className="inline-flex items-center min-h-[36px] rounded-full bg-coral px-3.5 font-bold text-white">
+                {t("demo.signup")}
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
       <Navbar tableNumber={tableNumber} cartCount={cartCount} onScanClick={() => setScannerOpen(true)} />
       {closed && (
         <div className="container mt-1 mb-2">

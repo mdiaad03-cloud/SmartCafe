@@ -3,8 +3,16 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import QrScannerModal from "../components/QrScannerModal/QrScannerModal";
 import QrCodesPage from "../pages/QrCodesPage";
+import Navbar from "../components/Navbar/Navbar";
+import Layout from "../layouts/Layout";
+import { CafeContext } from "../context/cafe";
 import { I18nProvider } from "../i18n";
 import { getTables, getTableQrCodes, startSessionByCode } from "../services/tableService";
+import { getCafe } from "../services/guestService";
+
+vi.mock("../services/guestService", () => ({
+  getCafe: vi.fn(),
+}));
 
 vi.mock("../services/tableService", () => ({
   getTables: vi.fn(),
@@ -19,6 +27,7 @@ vi.mock("../components/Dashboard/context", () => ({
 beforeEach(() => {
   vi.resetAllMocks();
   localStorage.removeItem("smartcafe_lang");
+  getCafe.mockResolvedValue({ slug: "demo", name: "Smart Cafe", nameAr: "سمارت كافيه" });
   Object.defineProperty(navigator, "mediaDevices", { value: undefined, configurable: true });
 });
 
@@ -80,5 +89,32 @@ describe("dynamic table picker with 4-digit access code", () => {
     );
 
     expect(await screen.findByText("كود الترابيزة: 4829")).toBeInTheDocument();
+  });
+
+  it("links the demo logo back to home and shows the demo signup bar only on /c/demo", () => {
+    const demoView = render(
+      <I18nProvider>
+        <MemoryRouter initialEntries={["/c/demo"]}>
+          <Layout session={null} cartCount={0} />
+        </MemoryRouter>
+      </I18nProvider>
+    );
+    expect(screen.getByText("دي نسخة تجريبية لمنيو الكافيه")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "الرئيسية" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "سجّل كافيهك مجانًا" })).toHaveAttribute("href", "/signup");
+    expect(demoView.container.querySelector('header a[href="/"]')).not.toBeNull();
+    demoView.unmount();
+
+    const otherView = render(
+      <I18nProvider>
+        <MemoryRouter initialEntries={["/c/other"]}>
+          <CafeContext.Provider value={{ cafe: { slug: "other", name: "Other", nameAr: "كافيه تاني" }, missing: false, closed: false }}>
+            <Navbar tableNumber={null} cartCount={0} />
+          </CafeContext.Provider>
+        </MemoryRouter>
+      </I18nProvider>
+    );
+    expect(screen.queryByText("دي نسخة تجريبية لمنيو الكافيه")).toBeNull();
+    expect(otherView.container.querySelector('header a[href="/menu"]')).not.toBeNull();
   });
 });

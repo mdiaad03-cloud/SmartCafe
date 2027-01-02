@@ -1,4 +1,4 @@
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { useI18n } from "../../i18n";
 import { useCafe } from "../../context/cafe";
 import { assetUrl } from "../../utils/assets";
@@ -14,13 +14,15 @@ const linkClass = ({ isActive }) =>
 function Navbar({ tableNumber, cartCount = 0, onScanClick }) {
   const { t, itemName } = useI18n();
   const { cafe } = useCafe();
+  const { pathname } = useLocation();
+  const isDemoPreview = /^\/c\/demo(\/|$)/.test(pathname);
   const name = cafe ? itemName(cafe) : "";
   const slug = cafe?.slug || getCafeSlug();
   const bookingPath = slug ? `/c/${slug}/booking` : "/booking";
 
   const links = (
     <>
-      <NavLink to="/menu" className={linkClass}>{t("nav.menu")}</NavLink>
+      <NavLink to={isDemoPreview ? "/c/demo" : "/menu"} className={linkClass}>{t("nav.menu")}</NavLink>
       <NavLink to={bookingPath} className={linkClass}>
         <span className="md:hidden">{t("nav.book")}</span>
         <span className="hidden md:inline">{t("nav.bookTable")}</span>
@@ -34,7 +36,7 @@ function Navbar({ tableNumber, cartCount = 0, onScanClick }) {
       {/* Below md everything here has to fit one 360px row. */}
       <div className="container max-md:!px-4 flex md:flex-wrap items-center justify-between gap-1.5 md:gap-2">
         <div className="flex items-center gap-4 md:gap-6">
-          <Link to="/menu" aria-label={name || t("nav.menu")} className="inline-flex items-center justify-center gap-2.5 min-h-[44px] min-w-[44px]">
+          <Link to={isDemoPreview ? "/" : "/menu"} aria-label={name || t("nav.menu")} className="inline-flex items-center justify-center gap-2.5 min-h-[44px] min-w-[44px]">
             <BrandMark logo={assetUrl(cafe?.logo)} />
             {name && (
               <span className="hidden md:inline font-display text-xl font-extrabold tracking-tight text-ink max-w-56 xl:max-w-md truncate">
