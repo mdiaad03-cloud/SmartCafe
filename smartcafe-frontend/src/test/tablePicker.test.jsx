@@ -1,0 +1,84 @@
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import QrScannerModal from "../components/QrScannerModal/QrScannerModal";
+import QrCodesPage from "../pages/QrCodesPage";
+import { I18nProvider } from "../i18n";
+import { getTables, getTableQrCodes, startSessionByCode } from "../services/tableService";
+
+vi.mock("../services/tableService", () => ({
+  getTables: vi.fn(),
+  getTableQrCodes: vi.fn(),
+  startSessionByCode: vi.fn(),
+  rotateQr: vi.fn(),
+}));
+vi.mock("../components/Dashboard/context", () => ({
+  useDashboard: () => ({ cafe: { slug: "demo", name: "Demo", nameAr: "ديمو" } }),
+}));
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  localStorage.removeItem("smartcafe_lang");
+  Object.defineProperty(navigator, "mediaDevices", { value: undefined, configurable: true });
+});
+
+describe("dynamic table picker with 4-digit access code", () => {
+  it("lists all 15 cafe tables, validates 4 digits, supports Arabic digits, and handles wrong code", async () => {
+    const tables = Array.from({ length: 15 }, (_, i) => ({
+      id: i + 1,
+      number: i + 1,
+      seats: 4,
+      status: "AVAILABLE",
+    }));
+    getTables.mockResolvedValue(tables);
+    const onSessionStarted = vi.fn();
+
+    render(
+      <I18nProvider>
+        <QrScannerModal isOpen onClose={() => {}} onResult={() => {}} onSessionStarted={onSessionStarted} />
+      </I18nProvider>
+    );
+
+    expect(await screen.findByRole("button", { name: "ترابيزة 1" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "ترابيزة 15" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "ترابيزة 12" }));
+    const codeInput = await screen.findByLabelText("اكتب كود ترابيزة 12 (4 أرقام على الترابيزة)");
+
+    // Reject short code client-side
+    fireEvent.change(codeInput, { target: { value: "12" } });
+    fireEvent.submit(codeInput.closest("form"));
+    expect(await screen.findByText("اكتب 4 أرقام صح.")).toBeInTheDocument();
+    expect(startSessionByCode).not.toHaveBeenCalled();
+
+    // Server rejects wrong code
+    startSessionByCode.mockRejectedValueOnce({ response: { status: 403, data: { error: "wrong table code" } } });
+    fireEvent.change(codeInput, { target: { value: "0000" } });
+    fireEvent.submit(codeInput.closest("form"));
+    expect(await screen.findByText("الكود غلط. راجع الرقم اللي على الترابيزة.")).toBeInTheDocument();
+
+    // Arabic-Indic digits normalized before sending
+    const started = { id: 9, sessionToken: "tok-xyz", tableId: 12, tableNumber: 12, cafe: { slug: "demo" } };
+    startSessionByCode.mockResolvedValueOnce(started);
+    fireEvent.change(codeInput, { target: { value: "٤٨٢٩" } });
+    fireEvent.submit(codeInput.closest("form"));
+    await waitFor(() => expect(startSessionByCode).toHaveBeenLastCalledWith(12, "4829"));
+    await waitFor(() => expect(onSessionStarted).toHaveBeenCalledWith(started));
+  });
+
+  it("shows the printable 4-digit access code on QrCodesPage", async () => {
+    getTableQrCodes.mockResolvedValue([
+      { id: 1, number: 1, seats: 4, qrToken: "tok-12345678", accessCode: "4829" },
+    ]);
+
+    render(
+      <I18nProvider>
+        <MemoryRouter>
+          <QrCodesPage />
+        </MemoryRouter>
+      </I18nProvider>
+    );
+
+    expect(await screen.findByText("كود الترابيزة: 4829")).toBeInTheDocument();
+  });
+});

@@ -67,7 +67,7 @@ function App() {
       <I18nProvider>
         <BrowserRouter>
           <Routes>
-            <Route element={<Layout session={session} cartCount={cartCount} />}>
+            <Route element={<Layout session={session} cartCount={cartCount} onSaveSession={handleSaveSession} />}>
               <Route path="/table/:qrToken" element={menuPage} />
               <Route path="/menu" element={menuPage} />
               <Route path="/c/:slug" element={menuPage} />

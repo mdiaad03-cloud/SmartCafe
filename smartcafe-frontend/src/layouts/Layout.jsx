@@ -9,7 +9,7 @@ import { useI18n } from "../i18n";
 import { readableAccent } from "../utils/contrast";
 const QrScannerModal = lazy(() => import("../components/QrScannerModal/QrScannerModal"));
 
-function GuestShell({ tableNumber, cartCount }) {
+function GuestShell({ tableNumber, cartCount, onSaveSession }) {
   const navigate = useNavigate();
   const { cafe, closed } = useCafe();
   const { t, itemName } = useI18n();
@@ -32,6 +32,18 @@ function GuestShell({ tableNumber, cartCount }) {
     navigate(`/table/${token}`);
   }
 
+  function handleSessionStarted(started) {
+    onSaveSession?.({
+      sessionId: started.id,
+      sessionToken: started.sessionToken,
+      tableId: started.tableId,
+      tableNumber: started.tableNumber,
+      cafe: started.cafe,
+    });
+    setScannerOpen(false);
+    navigate("/menu");
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-cream" style={accent ? { "--color-coral": accent } : undefined}>
       <Navbar tableNumber={tableNumber} cartCount={cartCount} onScanClick={() => setScannerOpen(true)} />
@@ -48,7 +60,7 @@ function GuestShell({ tableNumber, cartCount }) {
       <Footer />
       {scannerOpen && (
         <Suspense fallback={<PageLoading className="fixed inset-x-4 bottom-24 z-50 rounded-2xl bg-white border border-line py-4" />}>
-          <QrScannerModal isOpen onClose={() => setScannerOpen(false)} onResult={handleScanResult} />
+          <QrScannerModal isOpen onClose={() => setScannerOpen(false)} onResult={handleScanResult} onSessionStarted={handleSessionStarted} />
         </Suspense>
       )}
     </div>
@@ -56,10 +68,10 @@ function GuestShell({ tableNumber, cartCount }) {
 }
 
 // The guest pages: the cafe's own branding, cart and table.
-function Layout({ session, cartCount }) {
+function Layout({ session, cartCount, onSaveSession }) {
   return (
     <CafeProvider session={session}>
-      <GuestShell tableNumber={session ? session.tableNumber : null} cartCount={cartCount} />
+      <GuestShell tableNumber={session ? session.tableNumber : null} cartCount={cartCount} onSaveSession={onSaveSession} />
     </CafeProvider>
   );
 }

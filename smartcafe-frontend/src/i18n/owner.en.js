@@ -489,4 +489,5 @@ export default {
   "own.set.subHow": "To renew, transfer your plan fee via InstaPay or Vodafone Cash to 01068646465, then send the receipt on WhatsApp.",
   "own.set.subSend": "Send receipt on WhatsApp",
   "own.set.subMessage": "Hi, I transferred the subscription fee for {cafe}. Here is the receipt.",
+  "own.qr.accessCode": "Table code: {code}",
 };

@@ -133,6 +133,11 @@ function QrCodesPage() {
               <div className="my-3 flex justify-center">
                 <QRCodeSVG value={buildTableUrl(table.qrToken)} size={190} marginSize={4} title={t("own.qr.codeTitle", { n: table.number })} />
               </div>
+              {table.accessCode && (
+                <p className="mb-2 inline-block rounded-lg border border-line bg-cream px-3 py-1 font-mono text-sm font-extrabold tracking-widest text-ink">
+                  {t("own.qr.accessCode", { code: table.accessCode })}
+                </p>
+              )}
               <p lang="ar" dir="rtl" className="text-sm font-bold text-ink">{INSTRUCTION_AR}</p>
               <p lang="en" dir="ltr" className="text-xs text-muted">{INSTRUCTION_EN}</p>
               <div className="mt-3 flex gap-2 print:hidden">

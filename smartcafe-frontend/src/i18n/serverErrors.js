@@ -83,4 +83,5 @@ export const SERVER_ERRORS = {
   "invalid role": "api.role",
   "invalid request type": "api.requestType",
   "invalid payment method": "api.paymentMethod",
+  "wrong table code": "api.wrongTableCode",
 };
