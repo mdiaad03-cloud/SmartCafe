@@ -11,6 +11,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import com.smartcafe.smartcafe.config.RateLimitProperties;
+import com.smartcafe.smartcafe.config.RateLimiter;
 import com.smartcafe.smartcafe.dto.EndedSessionView;
 import com.smartcafe.smartcafe.dto.SessionView;
 import com.smartcafe.smartcafe.exception.BusinessException;
@@ -36,7 +38,7 @@ public class TableSessionServiceImpTest {
     private final CafeTable cafeTable=new CafeTable();
     @BeforeEach
     void setup(){
-        tableSessionService=new TableSessionServiceImp(tableSessionRepository, cafeTableRepository, orderRepository, serviceRequestRepository, cafeService, new CafeClock(Clock.systemUTC()));
+        tableSessionService=new TableSessionServiceImp(tableSessionRepository, cafeTableRepository, orderRepository, serviceRequestRepository, cafeService, new CafeClock(Clock.systemUTC()), new TableCodes("test-secret-012345678901234567890123"), new RateLimiter(new RateLimitProperties(), Clock.systemUTC()));
         cafeTable.setId(1);
         cafeTable.setNumber(4);
         cafeTable.setStatus("AVAILABLE");

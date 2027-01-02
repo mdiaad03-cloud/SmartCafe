@@ -15,16 +15,18 @@ import lombok.Setter;
 @Setter
 public class RateLimitProperties {
     private boolean enabled=true;
-    private Map<RateLimit,Limit> limits=new EnumMap<>(Map.of(
-        RateLimit.LOGIN, new Limit(10, Duration.ofMinutes(1)),
-        RateLimit.LOGIN_EMAIL, new Limit(10, Duration.ofMinutes(15)),
-        RateLimit.LOGIN_EMAIL_TOTAL, new Limit(60, Duration.ofMinutes(15)),
-        RateLimit.SIGNUP, new Limit(5, Duration.ofHours(1)),
-        RateLimit.SESSION, new Limit(60, Duration.ofMinutes(1)),
-        RateLimit.BOOKING, new Limit(10, Duration.ofHours(1)),
-        RateLimit.SERVICE_REQUEST, new Limit(20, Duration.ofMinutes(1)),
-        RateLimit.ORDER, new Limit(30, Duration.ofMinutes(1)),
-        RateLimit.UPLOAD, new Limit(30, Duration.ofMinutes(1))));
+    private Map<RateLimit,Limit> limits=new EnumMap<>(Map.ofEntries(
+        Map.entry(RateLimit.LOGIN, new Limit(10, Duration.ofMinutes(1))),
+        Map.entry(RateLimit.LOGIN_EMAIL, new Limit(10, Duration.ofMinutes(15))),
+        Map.entry(RateLimit.LOGIN_EMAIL_TOTAL, new Limit(60, Duration.ofMinutes(15))),
+        Map.entry(RateLimit.SIGNUP, new Limit(5, Duration.ofHours(1))),
+        Map.entry(RateLimit.SESSION, new Limit(60, Duration.ofMinutes(1))),
+        Map.entry(RateLimit.TABLE_CODE, new Limit(5, Duration.ofMinutes(15))),
+        Map.entry(RateLimit.TABLE_CODE_TOTAL, new Limit(30, Duration.ofMinutes(15))),
+        Map.entry(RateLimit.BOOKING, new Limit(10, Duration.ofHours(1))),
+        Map.entry(RateLimit.SERVICE_REQUEST, new Limit(20, Duration.ofMinutes(1))),
+        Map.entry(RateLimit.ORDER, new Limit(30, Duration.ofMinutes(1))),
+        Map.entry(RateLimit.UPLOAD, new Limit(30, Duration.ofMinutes(1)))));
     @Getter
     @Setter
     @NoArgsConstructor

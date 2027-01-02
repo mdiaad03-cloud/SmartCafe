@@ -5,6 +5,8 @@ import java.util.UUID;
 import java.util.function.Function;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.smartcafe.smartcafe.config.RateLimit;
+import com.smartcafe.smartcafe.config.RateLimiter;
 import com.smartcafe.smartcafe.dto.EndedSessionView;
 import com.smartcafe.smartcafe.dto.SessionView;
 import com.smartcafe.smartcafe.exception.BusinessException;
@@ -26,10 +28,32 @@ public class TableSessionServiceImp implements TableSessionService{
     private final ServiceRequestRepository serviceRequestRepository;
     private final CafeService cafeService;
     private final CafeClock cafeClock;
+    private final TableCodes tableCodes;
+    private final RateLimiter rateLimiter;
     @Override 
     @Transactional
     public SessionView startSession(String qrToken){
        CafeTable cafeTable= cafeTableRepository.findLockedByQrToken(qrToken).orElseThrow(()->BusinessException.notFound("Table not found"));
+       return startOrJoinSession(cafeTable);
+    }
+    @Override
+    @Transactional
+    public SessionView startSessionByCode(Integer tableId,String code,String clientAddress){
+       if(tableId==null){
+        throw new BusinessException("invalid request");
+       }
+       CafeTable cafeTable=cafeTableRepository.findLockedById(tableId).orElseThrow(()->BusinessException.notFound("Table not found"));
+       cafeService.checkAcceptingOrders();
+       String narrowKey=tableId+" "+clientAddress;
+       rateLimiter.check(RateLimit.TABLE_CODE, narrowKey);
+       rateLimiter.check(RateLimit.TABLE_CODE_TOTAL, String.valueOf(tableId));
+       if(!tableCodes.matches(cafeTable.getQrToken(), code)){
+        throw BusinessException.forbidden("wrong table code");
+       }
+       rateLimiter.reset(RateLimit.TABLE_CODE, narrowKey);
+       return startOrJoinSession(cafeTable);
+    }
+    private SessionView startOrJoinSession(CafeTable cafeTable){
        Cafe cafe=cafeService.checkAcceptingOrders();
        TableSession session=tableSessionRepository.findByCafeTableIdAndStatusOrderByIdDesc(cafeTable.getId(), "ACTIVE").stream().findFirst().orElse(null);
        if(session==null){

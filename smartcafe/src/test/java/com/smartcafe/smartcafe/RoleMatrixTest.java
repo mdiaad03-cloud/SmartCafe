@@ -39,7 +39,7 @@ public class RoleMatrixTest extends IntegrationTest {
     }
     static{
         all(Access.PUBLIC, "POST /api/auth/login","POST /api/signup","GET /api/cafe","GET /api/category/getAllCategories","GET /api/item/getAllCategories","GET /api/item/category/{categoryid}","GET /api/item/image/{id}",
-            "GET /api/tables","GET /api/tables/{qrToken}","POST /api/session/start/{qrToken}","GET /api/bookings/available-tables","POST /api/bookings","PUT /api/bookings/{id}/cancel","PUT /api/bookings/{id}/status");
+            "GET /api/tables","GET /api/tables/{qrToken}","POST /api/session/start/{qrToken}","POST /api/session/start-by-code","GET /api/bookings/available-tables","POST /api/bookings","PUT /api/bookings/{id}/cancel","PUT /api/bookings/{id}/status");
         all(Access.SESSION, "GET /api/cart","POST /api/cart/items","PUT /api/cart/items/{itemId}","DELETE /api/cart/items/{itemId}","POST /api/orders","POST /api/orders/{orderId}/pay","GET /api/session/bill","POST /api/service-requests");
         all(Access.ORDER, "GET /api/orders/{orderId}");
         all(Access.STAFF, "GET /api/auth/me","POST /api/auth/change-password","GET /api/orders","PUT /api/orders/{orderId}/status","GET /api/service-requests","PUT /api/service-requests/{id}/done");

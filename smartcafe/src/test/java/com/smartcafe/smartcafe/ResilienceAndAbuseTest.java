@@ -150,4 +150,71 @@ public class ResilienceAndAbuseTest extends IntegrationTest {
         hostname.addHeader("X-Real-Client-IP", "evil.example");
         assertEquals("172.64.0.1", ca.of(hostname));
     }
+
+    @Test
+    void tableCodes_adminSeesCode_publicNeverDoes_andGuestStartsSessionWithCode() throws Exception {
+        TestCafe cafe = newCafe();
+        TestCafe other = newCafe();
+        Integer itemId = addItem(cafe, "Espresso", 40);
+
+        String publicTables = ok(get("/api/tables").header("X-Cafe", cafe.slug()));
+        assertFalse(publicTables.contains("accessCode"), publicTables);
+        assertFalse(publicTables.contains("qrToken"), publicTables);
+
+        String adminQrs = ok(as(cafe.token(), get("/api/tables/qr-codes")));
+        Integer tableId = read(adminQrs, "$[0].id");
+        String code = read(adminQrs, "$[0].accessCode");
+        assertTrue(code.matches("\\d{4}"), "expected 4-digit code, got: " + code);
+
+        // Wrong code refused
+        String wrong = "0000".equals(code) ? "1111" : "0000";
+        fails(403, "wrong table code",
+            json(post("/api/session/start-by-code").header("X-Cafe", cafe.slug()),
+                "{\"tableId\":" + tableId + ",\"code\":\"" + wrong + "\"}"));
+
+        // Cross-tenant tableId refused
+        fails(404, "Table not found",
+            json(post("/api/session/start-by-code").header("X-Cafe", other.slug()),
+                "{\"tableId\":" + tableId + ",\"code\":\"" + code + "\"}"));
+
+        // Valid code in Arabic-Indic digits works and returns a usable sessionToken
+        String arabicCode = toArabicDigits(code);
+        String started = ok(json(post("/api/session/start-by-code").header("X-Cafe", cafe.slug()),
+            "{\"tableId\":" + tableId + ",\"code\":\"" + arabicCode + "\"}"));
+        String sessionToken = read(started, "$.sessionToken");
+        assertNotNull(sessionToken);
+        ok(json(post("/api/cart/items").header(SESSION, sessionToken), cartJson(itemId, 1, "Mona")));
+
+        // Rotating QR invalidates old 4-digit code and accepts the new one
+        String rotated = ok(as(cafe.token(), post("/api/tables/" + tableId + "/rotate-qr")));
+        String newCode = read(rotated, "$.accessCode");
+        if (!newCode.equals(code)) {
+            fails(403, "wrong table code",
+                json(post("/api/session/start-by-code").header("X-Cafe", cafe.slug()),
+                    "{\"tableId\":" + tableId + ",\"code\":\"" + code + "\"}"));
+        }
+        ok(json(post("/api/session/start-by-code").header("X-Cafe", cafe.slug()),
+            "{\"tableId\":" + tableId + ",\"code\":\"" + newCode + "\"}"));
+
+        // Brute-force lockout: 5 wrong guesses -> 403, 6th -> 429
+        rateLimits.setEnabled(true);
+        rateLimiter.clear();
+        String bad = "9999".equals(newCode) ? "8888" : "9999";
+        for (int i = 0; i < 5; i++) {
+            fails(403, "wrong table code",
+                json(post("/api/session/start-by-code").header("X-Cafe", cafe.slug()),
+                    "{\"tableId\":" + tableId + ",\"code\":\"" + bad + "\"}"));
+        }
+        fails(429, "too many requests",
+            json(post("/api/session/start-by-code").header("X-Cafe", cafe.slug()),
+                "{\"tableId\":" + tableId + ",\"code\":\"" + bad + "\"}"));
+    }
+
+    private static String toArabicDigits(String digits) {
+        StringBuilder sb = new StringBuilder();
+        for (char c : digits.toCharArray()) {
+            sb.append((char) ('\u0660' + (c - '0')));
+        }
+        return sb.toString();
+    }
 }

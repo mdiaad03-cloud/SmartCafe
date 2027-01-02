@@ -7,6 +7,8 @@ public enum RateLimit {
     LOGIN_EMAIL_TOTAL,
     SIGNUP,
     SESSION,
+    TABLE_CODE,
+    TABLE_CODE_TOTAL,
     BOOKING,
     SERVICE_REQUEST,
     ORDER,
