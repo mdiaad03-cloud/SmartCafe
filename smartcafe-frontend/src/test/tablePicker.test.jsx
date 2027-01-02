@@ -7,7 +7,7 @@ import Navbar from "../components/Navbar/Navbar";
 import Layout from "../layouts/Layout";
 import { CafeContext } from "../context/cafe";
 import { I18nProvider } from "../i18n";
-import { getTables, getTableQrCodes, startSessionByCode } from "../services/tableService";
+import { getTables, getTableQrCodes, startSessionByCode, startDemoSession } from "../services/tableService";
 import { getCafe } from "../services/guestService";
 
 vi.mock("../services/guestService", () => ({
@@ -18,6 +18,7 @@ vi.mock("../services/tableService", () => ({
   getTables: vi.fn(),
   getTableQrCodes: vi.fn(),
   startSessionByCode: vi.fn(),
+  startDemoSession: vi.fn(),
   rotateQr: vi.fn(),
 }));
 vi.mock("../components/Dashboard/context", () => ({
@@ -116,5 +117,37 @@ describe("dynamic table picker with 4-digit access code", () => {
     );
     expect(screen.queryByText("دي نسخة تجريبية لمنيو الكافيه")).toBeNull();
     expect(otherView.container.querySelector('header a[href="/menu"]')).not.toBeNull();
+  });
+
+  it("starts demo Table 1 with one click from the demo bar and scanner modal", async () => {
+    const demoStarted = { id: 1, sessionToken: "demo-tok", tableId: 1, tableNumber: 1, cafe: { slug: "demo" } };
+    startDemoSession.mockResolvedValueOnce(demoStarted);
+    const onSaveSession = vi.fn();
+
+    const view = render(
+      <I18nProvider>
+        <MemoryRouter initialEntries={["/c/demo"]}>
+          <Layout session={null} cartCount={0} onSaveSession={onSaveSession} />
+        </MemoryRouter>
+      </I18nProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "جرّب الطلب من ترابيزة 1" }));
+    await waitFor(() => expect(startDemoSession).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onSaveSession).toHaveBeenCalledWith(expect.objectContaining({
+      sessionToken: "demo-tok",
+      tableNumber: 1,
+    })));
+    view.unmount();
+
+    getTables.mockResolvedValue([]);
+    const onStartDemo = vi.fn();
+    render(
+      <I18nProvider>
+        <QrScannerModal isOpen onClose={() => {}} onResult={() => {}} onStartDemo={onStartDemo} />
+      </I18nProvider>
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "افتح ترابيزة 1 للتجربة ←" }));
+    expect(onStartDemo).toHaveBeenCalledTimes(1);
   });
 });

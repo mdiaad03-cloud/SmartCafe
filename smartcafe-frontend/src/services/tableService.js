@@ -19,6 +19,11 @@ export async function startSessionByCode(tableId, code) {
   const response = await api.post("/api/session/start-by-code", { tableId, code });
   return response.data;
 }
+// Starts or joins the built-in Table 1 demo session (demo cafe only).
+export async function startDemoSession() {
+  const response = await api.post("/api/session/demo");
+  return response.data;
+}
 // Fetches every table with its QR token (admin).
 export async function getTableQrCodes(signal) {
   const response = await api.get("/api/tables/qr-codes", { signal });

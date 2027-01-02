@@ -13,7 +13,7 @@ function normalizeDigits(raw) {
 }
 
 // Lets a guest scan a table QR with the camera, pick a table with its 4-digit code, or paste the link by hand.
-function QrScannerModal({ isOpen, onClose, onResult, onSessionStarted }) {
+function QrScannerModal({ isOpen, onClose, onResult, onSessionStarted, onStartDemo }) {
   const { t, errorText } = useI18n();
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
@@ -213,6 +213,14 @@ function QrScannerModal({ isOpen, onClose, onResult, onSessionStarted }) {
           </div>
         )}
         <canvas ref={canvasRef} className="hidden" />
+
+        {onStartDemo && (
+          <div className="mb-3">
+            <Button type="button" onClick={onStartDemo} className="w-full min-h-[44px] bg-brand text-ink font-bold">
+              {t("demo.tryTableBtn")}
+            </Button>
+          </div>
+        )}
 
         {tables.length > 0 && (
           <section aria-label={t("scan.pickTable")} className="mb-4 space-y-2 border-b border-dashed border-line pb-4">

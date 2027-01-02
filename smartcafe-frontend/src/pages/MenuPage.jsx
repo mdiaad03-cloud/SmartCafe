@@ -1,4 +1,4 @@
-import { useParams } from "react-router-dom";
+import { useOutletContext, useParams } from "react-router-dom";
 import Hero from "../components/Hero/Hero";
 import MenuSection from "../components/MenuSection/MenuSection";
 import CartPanel from "../components/CartPanel/CartPanel";
@@ -25,6 +25,7 @@ function MenuPage({
   onSearchChange,
 }) {
   const { qrToken, slug } = useParams();
+  const outlet = useOutletContext() || {};
   const { t } = useI18n();
   const { missing, closed } = useCafe();
   const {
@@ -63,7 +64,21 @@ function MenuPage({
       <Hero leftDrinkImage={first && resolveDrinkImage(first)} rightDrinkImage={second && resolveDrinkImage(second)} />
       <div className={`container grid grid-cols-1 gap-8 items-start ${table ? "lg:grid-cols-[1fr_340px]" : ""}`}>
         <div className="min-w-0">
-          {slug && !closed && <p className="mb-3 text-sm text-muted">{t("menu.readOnly")}</p>}
+          {slug === "demo" && !closed && outlet.onStartDemo ? (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand bg-white px-4 py-3 shadow-sm">
+              <p className="text-sm font-semibold text-ink">{t("demo.tryTableHint")}</p>
+              <button
+                type="button"
+                onClick={outlet.onStartDemo}
+                disabled={outlet.demoBusy}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-coral px-5 text-sm font-bold text-white cursor-pointer disabled:opacity-60"
+              >
+                {t(outlet.demoBusy ? "demo.opening" : "demo.tryTableBtn")}
+              </button>
+            </div>
+          ) : (
+            slug && !closed && <p className="mb-3 text-sm text-muted">{t("menu.readOnly")}</p>
+          )}
           {ready && table && <TableActions sessionToken={table.sessionToken} className="mb-4" />}
           {ready ? (
             <MenuSection

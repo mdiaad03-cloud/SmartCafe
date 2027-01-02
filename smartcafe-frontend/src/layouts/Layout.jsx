@@ -6,6 +6,7 @@ import PageLoading from "../components/PageLoading/PageLoading";
 import { CafeProvider } from "../context/CafeProvider";
 import { useCafe } from "../context/cafe";
 import { useI18n } from "../i18n";
+import { startDemoSession } from "../services/tableService";
 import { readableAccent } from "../utils/contrast";
 const QrScannerModal = lazy(() => import("../components/QrScannerModal/QrScannerModal"));
 
@@ -14,8 +15,11 @@ function GuestShell({ tableNumber, cartCount, onSaveSession }) {
   const { pathname } = useLocation();
   const isDemoPreview = /^\/c\/demo(\/|$)/.test(pathname);
   const { cafe, closed } = useCafe();
+  const isDemoCafe = isDemoPreview || cafe?.slug === "demo";
   const { t, itemName } = useI18n();
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [demoBusy, setDemoBusy] = useState(false);
+  const [demoError, setDemoError] = useState(false);
   const accent = readableAccent(cafe?.accentColor);
   const title = cafe ? itemName(cafe) : "";
 
@@ -46,13 +50,36 @@ function GuestShell({ tableNumber, cartCount, onSaveSession }) {
     navigate("/menu");
   }
 
+  async function handleStartDemo() {
+    setDemoBusy(true);
+    setDemoError(false);
+    try {
+      const started = await startDemoSession();
+      handleSessionStarted(started);
+    } catch {
+      setDemoError(true);
+    } finally {
+      setDemoBusy(false);
+    }
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-cream" style={accent ? { "--color-coral": accent } : undefined}>
-      {isDemoPreview && (
+      {isDemoCafe && (
         <div className="bg-ink text-white text-xs">
           <div className="container max-md:!px-4 py-2 flex flex-wrap items-center justify-between gap-2">
             <span className="font-semibold text-white/90">{t("demo.bar")}</span>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {isDemoPreview && !closed && (
+                <button
+                  type="button"
+                  onClick={handleStartDemo}
+                  disabled={demoBusy}
+                  className="inline-flex items-center min-h-[36px] rounded-full bg-brand px-3.5 font-bold text-ink cursor-pointer disabled:opacity-60"
+                >
+                  {t(demoBusy ? "demo.opening" : "demo.tryTable")}
+                </button>
+              )}
               <Link to="/" className="inline-flex items-center min-h-[36px] rounded-full border border-white/25 px-3 font-semibold text-white hover:bg-white/10">
                 {t("demo.home")}
               </Link>
@@ -61,6 +88,11 @@ function GuestShell({ tableNumber, cartCount, onSaveSession }) {
               </Link>
             </div>
           </div>
+          {demoError && (
+            <p role="alert" className="container max-md:!px-4 pb-2 text-xs text-brand">
+              {t("demo.tryError")}
+            </p>
+          )}
         </div>
       )}
       <Navbar tableNumber={tableNumber} cartCount={cartCount} onScanClick={() => setScannerOpen(true)} />
@@ -72,12 +104,18 @@ function GuestShell({ tableNumber, cartCount, onSaveSession }) {
         </div>
       )}
       <main className="flex-1">
-        <Outlet />
+        <Outlet context={{ onStartDemo: isDemoPreview ? handleStartDemo : undefined, demoBusy, demoError }} />
       </main>
       <Footer />
       {scannerOpen && (
         <Suspense fallback={<PageLoading className="fixed inset-x-4 bottom-24 z-50 rounded-2xl bg-white border border-line py-4" />}>
-          <QrScannerModal isOpen onClose={() => setScannerOpen(false)} onResult={handleScanResult} onSessionStarted={handleSessionStarted} />
+          <QrScannerModal
+            isOpen
+            onClose={() => setScannerOpen(false)}
+            onResult={handleScanResult}
+            onSessionStarted={handleSessionStarted}
+            onStartDemo={isDemoCafe ? handleStartDemo : undefined}
+          />
         </Suspense>
       )}
     </div>
