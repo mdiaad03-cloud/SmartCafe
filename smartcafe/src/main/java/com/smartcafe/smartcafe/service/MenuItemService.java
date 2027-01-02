@@ -10,5 +10,6 @@ public interface MenuItemService {
     String saveImage(byte[] data);
     MenuImage getImage(String id);
     List<MenuItem> getAllMenuitem();
+    Map<Integer,Double> getCosts();
     List <MenuItem> getMenuItemsByCategoryid(Integer categoryid);
 }

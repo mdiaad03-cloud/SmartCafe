@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.smartcafe.smartcafe.dto.ReportItem;
 import com.smartcafe.smartcafe.dto.ReportOrder;
+import com.smartcafe.smartcafe.dto.ReportProfit;
 import com.smartcafe.smartcafe.dto.ReportSummary;
 import com.smartcafe.smartcafe.dto.ReportTopItem;
 import com.smartcafe.smartcafe.exception.BusinessException;
@@ -37,7 +38,13 @@ public class ReportServiceImpl implements ReportService {
     @Override
     @Transactional(readOnly=true)
     public ReportSummary getSummary(LocalDate from, LocalDate to){
-        long days=checkRange(from, to);
+        checkRange(from, to);
+        return summarize(from, to);
+    }
+    @Override
+    @Transactional(readOnly=true)
+    public ReportSummary summarize(LocalDate from, LocalDate to){
+        long days=ChronoUnit.DAYS.between(from, to)+1;
         List<ReportOrder> all=orderRepository.findReport(from, to);
         List<ReportOrder> orders=all.stream().filter(order->!order.isCancelled()).toList();
         List<ReportOrder> paid=orders.stream().filter(ReportOrder::isPaid).toList();
@@ -46,9 +53,11 @@ public class ReportServiceImpl implements ReportService {
         BigDecimal average=paid.isEmpty()?Money.ZERO:revenue.divide(BigDecimal.valueOf(paid.size()), 2, RoundingMode.HALF_UP);
         List<ReportOrder> before=orderRepository.findReport(from.minusDays(days), from.minusDays(1)).stream().filter(order->!order.isCancelled()).toList();
         ReportSummary.Previous previous=new ReportSummary.Previous(sum(before.stream().filter(ReportOrder::isPaid).toList(), ReportOrder::total).doubleValue(), before.size());
+        ReportProfit profit=orderItemRepository.findProfit(from, to);
         return new ReportSummary(from, to, revenue.doubleValue(), orders.size(), paid.size(), average.doubleValue(),
             sum(orders.stream().filter(order->!order.isPaid()).toList(), ReportOrder::total).doubleValue(), sum(paid, ReportOrder::serviceAmount).doubleValue(),
-            cancelled.size(), sum(cancelled, ReportOrder::total).doubleValue(), byMethod(paid), byDay(orders, from, to), byHour(orders), topItems(from, to), cancellations(cancelled), previous);
+            cancelled.size(), sum(cancelled, ReportOrder::total).doubleValue(), byMethod(paid), byDay(orders, from, to), byHour(orders), topItems(from, to), cancellations(cancelled), previous,
+            profit.profit()==null?null:Money.of(profit.profit()).doubleValue(), profit.uncostedCount()==null?0:profit.uncostedCount());
     }
     private List<ReportSummary.MethodTotal> byMethod(List<ReportOrder> paid){
         Map<String,List<ReportOrder>> groups=paid.stream().collect(Collectors.groupingBy(order->order.paymentMethod()!=null?order.paymentMethod():"CASH", TreeMap::new, Collectors.toList()));

@@ -31,6 +31,9 @@ public class MenuItem extends CafeOwned {
     @JsonIgnore
     private Boolean archived;
     private double price;
+    // What one piece costs the cafe. Never in JSON: guests get menu items.
+    @JsonIgnore
+    private Double cost;
     private String image;
     private boolean available ;
     @Nationalized
