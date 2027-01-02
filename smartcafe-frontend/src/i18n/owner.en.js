@@ -481,4 +481,12 @@ export default {
   "own.super.noPayments": "No payments yet.",
   "own.super.paymentRow": "{months} month(s) · {method}",
   "own.super.actionError": "Could not do that. Please try again.",
+  "own.set.subTitle": "Subscription & renewal",
+  "own.set.subPlan": "Current plan",
+  "own.set.subEnds": "Expires on",
+  "own.set.subDaysLeft": "{n} days left",
+  "own.set.subDaysOver": "{n} days overdue",
+  "own.set.subHow": "To renew, transfer your plan fee via InstaPay or Vodafone Cash to 01068646465, then send the receipt on WhatsApp.",
+  "own.set.subSend": "Send receipt on WhatsApp",
+  "own.set.subMessage": "Hi, I transferred the subscription fee for {cafe}. Here is the receipt.",
 };

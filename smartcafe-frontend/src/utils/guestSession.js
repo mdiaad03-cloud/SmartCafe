@@ -1,9 +1,11 @@
+import { readStorage, removeStorage, writeStorage } from "./storage";
+
 const SESSION_KEY = "smartcafe_session";
 const SLUG_KEY = "smartcafe_cafe_slug";
 
 export function readStoredSession() {
   try {
-    const stored = JSON.parse(localStorage.getItem(SESSION_KEY));
+    const stored = JSON.parse(readStorage(SESSION_KEY));
     // A session saved without a token is stale: the backend would reject it.
     return stored && stored.sessionToken ? stored : null;
   } catch {
@@ -13,16 +15,16 @@ export function readStoredSession() {
 
 export function storeSession(session) {
   if (session) {
-    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    writeStorage(SESSION_KEY, JSON.stringify(session));
     rememberCafeSlug(session.cafe?.slug);
   } else {
-    localStorage.removeItem(SESSION_KEY);
+    removeStorage(SESSION_KEY);
   }
 }
 
 export function rememberCafeSlug(slug) {
   if (slug) {
-    localStorage.setItem(SLUG_KEY, slug);
+    writeStorage(SLUG_KEY, slug);
   }
 }
 
@@ -41,5 +43,5 @@ export function slugFromPath(path = window.location.pathname) {
 
 // The cafe this browser is looking at: the URL wins, then the table session, then the last one seen.
 export function getCafeSlug(path) {
-  return slugFromPath(path) || readStoredSession()?.cafe?.slug || localStorage.getItem(SLUG_KEY) || null;
+  return slugFromPath(path) || readStoredSession()?.cafe?.slug || readStorage(SLUG_KEY) || null;
 }

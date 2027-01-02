@@ -1,4 +1,5 @@
 import api from "./api";
+import { readStorage, removeStorage, writeStorage } from "../utils/storage";
 
 const TOKEN_KEY = "smartcafe_token";
 const ROLE_KEY = "smartcafe_role";
@@ -25,11 +26,11 @@ function isTokenExpired(token) {
 
 // Keeps what the server answered (AuthView). /me has no token, so the old one stays.
 export function saveAuth(view) {
-  if (view.token) localStorage.setItem(TOKEN_KEY, view.token);
-  localStorage.setItem(ROLE_KEY, view.role);
-  localStorage.setItem(EMAIL_KEY, view.email);
-  localStorage.setItem(NAME_KEY, view.name || "");
-  if (view.cafe) localStorage.setItem(CAFE_KEY, JSON.stringify(view.cafe));
+  if (view.token) writeStorage(TOKEN_KEY, view.token);
+  writeStorage(ROLE_KEY, view.role);
+  writeStorage(EMAIL_KEY, view.email);
+  writeStorage(NAME_KEY, view.name || "");
+  if (view.cafe) writeStorage(CAFE_KEY, JSON.stringify(view.cafe));
 }
 
 export async function login(email, password) {
@@ -51,20 +52,20 @@ export async function changePassword(currentPassword, newPassword) {
 }
 
 export function logout() {
-  [TOKEN_KEY, ROLE_KEY, EMAIL_KEY, NAME_KEY, CAFE_KEY].forEach((key) => localStorage.removeItem(key));
+  [TOKEN_KEY, ROLE_KEY, EMAIL_KEY, NAME_KEY, CAFE_KEY].forEach((key) => removeStorage(key));
 }
 
 export function getToken() {
-  return localStorage.getItem(TOKEN_KEY);
+  return readStorage(TOKEN_KEY);
 }
 
 export function getEmail() {
-  return localStorage.getItem(EMAIL_KEY);
+  return readStorage(EMAIL_KEY);
 }
 
 export function getCafeStatus() {
   try {
-    return JSON.parse(localStorage.getItem(CAFE_KEY));
+    return JSON.parse(readStorage(CAFE_KEY));
   } catch {
     return null;
   }
@@ -73,7 +74,7 @@ export function getCafeStatus() {
 // The signed-in role, or null when there is no usable token. The server is the real guard.
 export function getRole() {
   const token = getToken();
-  return token && !isTokenExpired(token) ? localStorage.getItem(ROLE_KEY) : null;
+  return token && !isTokenExpired(token) ? readStorage(ROLE_KEY) : null;
 }
 
 export const hasRole = (roles) => roles.includes(getRole());

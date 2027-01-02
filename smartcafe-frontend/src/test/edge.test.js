@@ -57,3 +57,53 @@ it("returns 503 with security headers when upstream rejects", async () => {
   }
 });
 
+it("blocks disallowed HTTP methods and oversized request bodies before hitting upstream", async () => {
+  const proxy = vi.fn();
+  vi.stubGlobal("fetch", proxy);
+  expect((await edge.fetch(new Request(base + "/api/cafe", { method: "PATCH" }))).status).toBe(405);
+  expect((await edge.fetch(new Request(base + "/api/orders", {
+    method: "POST",
+    headers: { origin: base, "content-length": "3000000" },
+  }))).status).toBe(413);
+  expect(proxy).not.toHaveBeenCalled();
+});
+
+it("forwards X-Edge-Secret and X-Real-Client-IP only when configured", async () => {
+  const proxy = vi.fn(async () => new Response("{}"));
+  vi.stubGlobal("fetch", proxy);
+  const req = () => new Request(base + "/api/cafe", {
+    headers: { "cf-connecting-ip": "197.42.10.20" },
+  });
+  await edge.fetch(req(), { EDGE_SECRET: "shared-secret" });
+  expect(proxy.mock.calls[0][1].headers.get("x-edge-secret")).toBe("shared-secret");
+  expect(proxy.mock.calls[0][1].headers.get("x-real-client-ip")).toBe("197.42.10.20");
+
+  await edge.fetch(req(), {});
+  expect(proxy.mock.calls[1][1].headers.has("x-edge-secret")).toBe(false);
+  expect(proxy.mock.calls[1][1].headers.has("x-real-client-ip")).toBe(false);
+});
+
+it("scheduled keep-alive pings demo cafe via ctx.waitUntil without throwing", async () => {
+  const cancel = vi.fn(async () => {});
+  const proxy = vi.fn(async () => ({ ok: true, status: 200, body: { cancel } }));
+  vi.stubGlobal("fetch", proxy);
+  const tasks = [];
+  await edge.scheduled({}, {}, { waitUntil: (p) => tasks.push(p) });
+  await Promise.all(tasks);
+  expect(proxy).toHaveBeenCalledTimes(1);
+  expect(proxy.mock.calls[0][0]).toBe("https://smartcafe-api.onrender.com/api/cafe");
+  expect(proxy.mock.calls[0][1].headers["x-cafe"]).toBe("demo");
+  expect(cancel).toHaveBeenCalledTimes(1);
+
+  const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("timeout"); }));
+  try {
+    const tasks2 = [];
+    await edge.scheduled({}, {}, { waitUntil: (p) => tasks2.push(p) });
+    await expect(Promise.all(tasks2)).resolves.toBeDefined();
+    expect(errSpy).toHaveBeenCalled();
+  } finally {
+    errSpy.mockRestore();
+  }
+});
+

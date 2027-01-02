@@ -481,4 +481,12 @@ export default {
   "own.super.noPayments": "مفيش دفعات لسه.",
   "own.super.paymentRow": "{months} شهر · {method}",
   "own.super.actionError": "مقدرناش ننفّذ. حاول تاني.",
+  "own.set.subTitle": "الاشتراك والتجديد",
+  "own.set.subPlan": "الباقة الحالية",
+  "own.set.subEnds": "تاريخ الانتهاء",
+  "own.set.subDaysLeft": "فاضل {n} يوم",
+  "own.set.subDaysOver": "متأخر {n} يوم",
+  "own.set.subHow": "للتجديد، حوّل قيمة الباقة عبر إنستاباي أو فودافون كاش على الرقم 01068646465، وبعدها ابعت صورة التحويل على واتساب.",
+  "own.set.subSend": "ابعت الإيصال على واتساب",
+  "own.set.subMessage": "السلام عليكم، حوّلت اشتراك كافيه {cafe} وده الإيصال.",
 };

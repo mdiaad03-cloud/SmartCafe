@@ -10,6 +10,8 @@ import NotFoundPage from "./pages/NotFoundPage";
 import ownerRoutes from "./routes/ownerRoutes";
 import { I18nProvider } from "./i18n";
 import { getCafeSlug, readStoredSession, storeSession } from "./utils/guestSession";
+import { readStorage, writeStorage } from "./utils/storage";
+import ErrorBoundary from "./components/ErrorBoundary/ErrorBoundary";
 
 const NAME_KEY = "smartcafe_name";
 
@@ -22,7 +24,7 @@ function OldBookingRoute() {
 function App() {
   const [session, setSession] = useState(() => readStoredSession());
   const [customerName, setCustomerName] = useState(
-    () => localStorage.getItem(NAME_KEY) || ""
+    () => readStorage(NAME_KEY, "")
   );
   const [cartCount, setCartCount] = useState(0);
   const [activeCategory, setActiveCategory] = useState("All");
@@ -42,7 +44,7 @@ function App() {
   function handleSaveCustomerName(name) {
     const trimmed = name.trim();
     setCustomerName(trimmed);
-    localStorage.setItem(NAME_KEY, trimmed);
+    writeStorage(NAME_KEY, trimmed);
   }
 
   const menuPage = (
@@ -61,23 +63,25 @@ function App() {
   );
 
   return (
-    <I18nProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route element={<Layout session={session} cartCount={cartCount} />}>
-            <Route path="/table/:qrToken" element={menuPage} />
-            <Route path="/menu" element={menuPage} />
-            <Route path="/c/:slug" element={menuPage} />
-            <Route path="/c/:slug/booking" element={<BookingPage />} />
-            <Route path="/booking" element={<OldBookingRoute />} />
-            <Route path="/order/:orderId" element={<OrderPage />} />
-            <Route path="/bill" element={<BillPage session={session} />} />
-            <Route path="*" element={<NotFoundPage />} />
-          </Route>
-          <Route element={<SiteLayout />}>{ownerRoutes}</Route>
-        </Routes>
-      </BrowserRouter>
-    </I18nProvider>
+    <ErrorBoundary>
+      <I18nProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route element={<Layout session={session} cartCount={cartCount} />}>
+              <Route path="/table/:qrToken" element={menuPage} />
+              <Route path="/menu" element={menuPage} />
+              <Route path="/c/:slug" element={menuPage} />
+              <Route path="/c/:slug/booking" element={<BookingPage />} />
+              <Route path="/booking" element={<OldBookingRoute />} />
+              <Route path="/order/:orderId" element={<OrderPage />} />
+              <Route path="/bill" element={<BillPage session={session} />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Route>
+            <Route element={<SiteLayout />}>{ownerRoutes}</Route>
+          </Routes>
+        </BrowserRouter>
+      </I18nProvider>
+    </ErrorBoundary>
   );
 }
 

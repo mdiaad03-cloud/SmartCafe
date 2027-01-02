@@ -5,6 +5,7 @@ import ownerAr from "./owner.ar";
 import ownerEn from "./owner.en";
 import { SERVER_ERRORS } from "./serverErrors";
 import { formatTime } from "../utils/time";
+import { readStorage, writeStorage } from "../utils/storage";
 
 export const dictionaries = { ar: { ...ar, ...ownerAr }, en: { ...en, ...ownerEn } };
 const STORAGE_KEY = "smartcafe_lang";
@@ -65,12 +66,12 @@ function createI18n(lang, setLang) {
 const I18nContext = createContext(createI18n("en", () => {}));
 
 export function I18nProvider({ children }) {
-  const [lang, setLang] = useState(() => (localStorage.getItem(STORAGE_KEY) === "en" ? "en" : "ar"));
+  const [lang, setLang] = useState(() => (readStorage(STORAGE_KEY) === "en" ? "en" : "ar"));
 
   const value = useMemo(
     () =>
       createI18n(lang, (next) => {
-        localStorage.setItem(STORAGE_KEY, next);
+        writeStorage(STORAGE_KEY, next);
         setLang(next);
       }),
     [lang]

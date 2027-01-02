@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useDashboard } from "../components/Dashboard/context";
 import { errorKey } from "../components/Dashboard/errors";
-import { publicOrigin } from "../components/Dashboard/format";
+import { publicOrigin, supportLink } from "../components/Dashboard/format";
 import { cardClass, ErrorNote, PageHead, PasswordField, primaryButton, secondaryButton, TextField } from "../components/Dashboard/ui";
 import { getSettings, saveSettings } from "../services/settingsService";
 import { uploadImage } from "../services/menuAdminService";
@@ -54,11 +54,62 @@ function CopyLink({ label, url }) {
   );
 }
 
+function SubscriptionCard({ subscription }) {
+  const { t, lang } = useI18n();
+  const state = subscription.status === "SUSPENDED"
+    ? "SUSPENDED"
+    : subscription.active === false
+      ? "EXPIRED"
+      : subscription.trial
+        ? "TRIAL"
+        : "ACTIVE";
+  const badgeColor = state === "ACTIVE" ? "bg-mint" : state === "TRIAL" ? "bg-lavender" : "bg-pink";
+  const name = (lang === "ar" && subscription.nameAr) || subscription.name || subscription.slug || "";
+  const whatsapp = supportLink(t("own.set.subMessage", { cafe: name }));
+
+  return (
+    <section aria-label={t("own.set.subTitle")} className={`${cardClass} space-y-3`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-display text-lg font-extrabold text-ink">{t("own.set.subTitle")}</h2>
+        <span className={`rounded-full px-3 py-1 text-xs font-bold text-ink ${badgeColor}`}>
+          {t(`own.super.${state}`)}
+        </span>
+      </div>
+      <dl className="grid grid-cols-2 gap-3 text-sm">
+        <div>
+          <dt className="text-xs text-muted">{t("own.set.subPlan")}</dt>
+          <dd className="font-bold text-ink">{t(`own.super.${subscription.plan}`)}</dd>
+        </div>
+        {subscription.paidUntil && (
+          <div>
+            <dt className="text-xs text-muted">{t("own.set.subEnds")}</dt>
+            <dd dir="ltr" className="font-bold text-ink rtl:text-right">{subscription.paidUntil}</dd>
+          </div>
+        )}
+      </dl>
+      {typeof subscription.daysLeft === "number" && (
+        <p className="text-xs font-semibold text-muted">
+          {subscription.daysLeft >= 0
+            ? t("own.set.subDaysLeft", { n: subscription.daysLeft })
+            : t("own.set.subDaysOver", { n: Math.abs(subscription.daysLeft) })}
+        </p>
+      )}
+      <p className="rounded-xl bg-cream px-3 py-2 text-xs leading-6 text-ink">{t("own.set.subHow")}</p>
+      {whatsapp && (
+        <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={`${primaryButton} w-full`}>
+          {t("own.set.subSend")}
+        </a>
+      )}
+    </section>
+  );
+}
+
 function CafeSettings() {
   const { t } = useI18n();
   const { reloadCafe } = useDashboard();
   const [form, setForm] = useState(null);
   const [slug, setSlug] = useState("");
+  const [subscription, setSubscription] = useState(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [error, setError] = useState(null);
   const [saved, setSaved] = useState(false);
@@ -71,6 +122,7 @@ function CafeSettings() {
       .then((data) => {
         setForm(toForm(data));
         setSlug(data.slug);
+        setSubscription(data.plan ? data : null);
       })
       .catch(() => !controller.signal.aborted && setLoadFailed(true));
     return () => controller.abort();
@@ -204,12 +256,17 @@ function CafeSettings() {
         </button>
       </form>
 
-      {slug && (
-        <section className={cardClass}>
-          <h2 className="font-display text-lg font-extrabold text-ink mb-2">{t("own.set.links")}</h2>
-          <CopyLink label={t("own.set.linkMenu")} url={`${publicOrigin()}/c/${slug}`} />
-          {form.bookingEnabled && <CopyLink label={t("own.set.linkBooking")} url={`${publicOrigin()}/c/${slug}/booking`} />}
-        </section>
+      {(slug || subscription) && (
+        <div className="space-y-4">
+          {subscription && <SubscriptionCard subscription={subscription} />}
+          {slug && (
+            <section className={cardClass}>
+              <h2 className="font-display text-lg font-extrabold text-ink mb-2">{t("own.set.links")}</h2>
+              <CopyLink label={t("own.set.linkMenu")} url={`${publicOrigin()}/c/${slug}`} />
+              {form.bookingEnabled && <CopyLink label={t("own.set.linkBooking")} url={`${publicOrigin()}/c/${slug}/booking`} />}
+            </section>
+          )}
+        </div>
       )}
     </div>
   );
