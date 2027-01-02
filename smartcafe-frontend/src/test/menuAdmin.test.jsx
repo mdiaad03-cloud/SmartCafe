@@ -19,6 +19,7 @@ vi.mock("../services/menuAdminService", () => ({
   updateAvailability: vi.fn(),
   deleteItem: vi.fn(),
   uploadImage: vi.fn(),
+  getItemCosts: vi.fn(),
 }));
 vi.mock("../utils/image", () => ({ preparePhoto: vi.fn() }));
 
@@ -52,6 +53,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   reads.getCategories.mockResolvedValue([drinks, bakery]);
   reads.getMenuItems.mockResolvedValue([latte]);
+  writes.getItemCosts.mockResolvedValue({});
   preparePhoto.mockResolvedValue(new Blob(["x"], { type: "image/webp" }));
 });
 
@@ -99,6 +101,7 @@ describe("item dialog", () => {
       name: "قهوة",
       nameAr: "قهوة",
       price: 45.5,
+      cost: 0,
       image: "",
       available: true,
       category: { id: 1 },
@@ -123,12 +126,52 @@ describe("item dialog", () => {
         name: "Latte",
         nameAr: "لاتيه",
         price: 45.5,
+        cost: 0,
         image: "",
         available: false,
         category: { id: 1 },
         options: [],
       })
     );
+  });
+
+  it("shows, saves and clears the cost", async () => {
+    writes.getItemCosts.mockResolvedValue({ 10: 12.5 });
+    await show();
+    const save = async (value) => {
+      click("Edit Latte");
+      type("Your cost (optional)Used for your profit. Guests never see it.", value);
+      click("Save");
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      return writes.updateItem.mock.lastCall[1].cost;
+    };
+    click("Edit Latte");
+    expect(screen.getByLabelText(/^Your cost/)).toHaveValue("12.5");
+    click("Cancel");
+    expect(await save("٢٠")).toBe(20);
+    expect(await save("")).toBe(0);
+    expect(await save("0")).toBe(0);
+  });
+
+  it("refuses a bad cost", async () => {
+    await show();
+    click("Edit Latte");
+    for (const bad of ["abc", "-1", "100001", "1.234"]) {
+      type("Your cost (optional)Used for your profit. Guests never see it.", bad);
+      click("Save");
+      expect(screen.getByRole("alert")).toHaveTextContent("Enter a valid cost");
+    }
+    expect(writes.updateItem).not.toHaveBeenCalled();
+  });
+
+  it("does not send a cost when the costs could not be loaded", async () => {
+    writes.getItemCosts.mockRejectedValue(new Error("offline"));
+    await show();
+    click("Edit Latte");
+    expect(screen.queryByLabelText(/^Your cost/)).toBeNull();
+    click("Save");
+    await waitFor(() => expect(writes.updateItem).toHaveBeenCalled());
+    expect(writes.updateItem.mock.lastCall[1]).not.toHaveProperty("cost");
   });
 
   it("validates name, price and category", async () => {

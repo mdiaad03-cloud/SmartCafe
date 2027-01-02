@@ -55,6 +55,7 @@ export function summaryText(report, cafeName) {
     period,
     "",
     `${word("rep.revenue")}: ${egp(report.revenue)}`,
+    ...(typeof report.profit === "number" ? [`${word("rep.profit")}: ${egp(report.profit)}`] : []),
     `${word("rep.orders")}: ${report.ordersCount}`,
     `${word("rep.average")}: ${egp(report.averageOrder)}`,
     `${word("rep.unpaid")}: ${egp(report.unpaidTotal)}`,

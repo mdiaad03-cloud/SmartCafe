@@ -320,6 +320,20 @@ describe("subscription banner", () => {
     expect(bannerKind({ ...base, status: "SUSPENDED", active: false }, "2027-01-01")).toBe("suspended");
   });
 
+  it("reminds about renewal in the last week of a paid subscription", () => {
+    const status = { active: true, status: "ACTIVE", trial: false, paidUntil: "2030-01-01" };
+    expect(bannerKind({ ...status, daysLeft: 8 }, "2027-01-01")).toBeNull();
+    expect(bannerKind({ ...status, daysLeft: null }, "2027-01-01")).toBeNull();
+    expect(bannerKind({ ...status, daysLeft: 3, trial: true }, "2027-01-01")).toBe("trial");
+    vi.stubEnv("VITE_SUPPORT_WHATSAPP", "01012345678");
+    const { rerender } = render(<Banner status={{ ...status, daysLeft: 7 }} />);
+    expect(screen.getByRole("status")).toHaveTextContent("7 days until your subscription renews");
+    expect(screen.getByRole("link")).toBeInTheDocument();
+    rerender(<Banner status={{ ...status, daysLeft: 0 }} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Your subscription ends today");
+    vi.unstubAllEnvs();
+  });
+
   it("links to WhatsApp only when a number is configured", () => {
     const status = { active: true, trial: true, daysLeft: 9, name: "Demo" };
     const { unmount } = render(<Banner status={status} />);
@@ -347,7 +361,7 @@ describe("lock screen", () => {
           <Routes>
             <Route path="/dashboard" element={<DashboardLayout />}>
               <Route index element={<p>The page</p>} />
-              <Route path="menu" element={<p>The page</p>} />
+              <Route path="*" element={<p>The page</p>} />
             </Route>
           </Routes>
         </MemoryRouter>
@@ -359,7 +373,9 @@ describe("lock screen", () => {
   it.each([
     ["ADMIN", "/dashboard/menu", expired, "Your subscription has ended"],
     ["CASHIER", "/dashboard", suspended, "Your account is stopped"],
-    ["ADMIN", "/dashboard/menu", suspended, "Your account is stopped"],
+    ["ADMIN", "/dashboard/reports", expired, "Your subscription has ended"],
+    ["ADMIN", "/dashboard/tables", suspended, "Your account is stopped"],
+    ["ADMIN", "/dashboard/settings", suspended, "Your account is stopped"],
   ])("replaces the page for %s on %s", async (role, path, cafe, title) => {
     await open(role, path, cafe);
     const card = within(screen.getByRole("alert"));
@@ -372,6 +388,8 @@ describe("lock screen", () => {
 
   it.each([
     ["ADMIN", "/dashboard", expired, "Guests can't order until you renew."],
+    ["CASHIER", "/dashboard/tables", expired, "Guests can't order until you renew."],
+    ["ADMIN", "/dashboard/settings", expired, "Guests can't order until you renew."],
     ["SUPER_ADMIN", "/dashboard/menu", expired, "Guests can't order until you renew."],
     ["SUPER_ADMIN", "/dashboard", suspended, "This account is suspended"],
   ])("leaves the page to %s on %s, under the banner", async (role, path, cafe, banner) => {
@@ -379,6 +397,13 @@ describe("lock screen", () => {
     expect(screen.getByText("The page")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(banner);
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+  });
+
+  it("only reminds a paid cafe with 5 days left", async () => {
+    await open("ADMIN", "/dashboard/menu", { ...ok, daysLeft: 5 });
+    expect(screen.getByText("The page")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("5 days until your subscription renews");
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("unlocks on a reload after the cafe is active again, without a new login", async () => {

@@ -9,13 +9,14 @@ export function bannerKind(status, today = businessDate()) {
   if (status.active === false) return "expired";
   if (status.daysLeft < 0 || (status.paidUntil && status.paidUntil < today)) return "grace";
   if (status.trial) return "trial";
+  if (typeof status.daysLeft === "number" && status.daysLeft <= 7) return "renew";
   return null;
 }
 
-// An unpaid cafe keeps only the orders page, to close its last bills; a suspended one keeps nothing.
+// An unpaid cafe keeps orders, tables and settings, to close what is open and see how to pay; a suspended one keeps nothing.
 export function isLocked(status, role, pathname) {
   const kind = role === "SUPER_ADMIN" ? null : bannerKind(status);
-  return kind === "suspended" || (kind === "expired" && !/^\/dashboard\/?$/.test(pathname));
+  return kind === "suspended" || (kind === "expired" && !/^\/dashboard(\/(tables|settings))?\/?$/.test(pathname));
 }
 
 // `locked` shows the message as a card in place of the page.
@@ -44,13 +45,16 @@ export default function Banner({ status, locked = false }) {
   const text =
     kind === "trial"
       ? t(status.daysLeft > 0 ? "own.banner.trial" : "own.banner.trialLast", { n: status.daysLeft })
-      : t(`own.banner.${kind}`);
+      : kind === "renew"
+        ? t(status.daysLeft > 0 ? "own.banner.renew" : "own.banner.renewLast", { n: status.daysLeft })
+        : t(`own.banner.${kind}`);
+  const calm = kind === "trial" || kind === "renew";
 
   return (
     <div
-      role={kind === "trial" ? "status" : "alert"}
+      role={calm ? "status" : "alert"}
       className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold text-ink ${
-        kind === "trial" ? "bg-lavender" : kind === "grace" ? "bg-brand/40" : "bg-pink"
+        calm ? "bg-lavender" : kind === "grace" ? "bg-brand/40" : "bg-pink"
       }`}
     >
       <span>{text}</span>

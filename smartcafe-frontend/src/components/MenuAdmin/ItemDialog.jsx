@@ -13,10 +13,12 @@ import { preparePhoto } from "../../utils/image";
 import { parsePrice } from "../../utils/price";
 import { useI18n } from "../../i18n";
 
-function ItemDialog({ item, categories, onClose, onSaved }) {
+// `cost` is undefined when the costs could not be loaded: the field is hidden and nothing is sent, so nothing is wiped.
+function ItemDialog({ item, cost, categories, onClose, onSaved }) {
   const { t, itemName, errorText } = useI18n();
   const [names, setNames] = useState(() => initialNames(item));
   const [price, setPrice] = useState(() => (item ? String(item.price) : ""));
+  const [costText, setCostText] = useState(() => String(cost || ""));
   const [categoryId, setCategoryId] = useState(() => String(item?.category?.id ?? ""));
   const [available, setAvailable] = useState(() => item?.available !== false);
   const [options, setOptions] = useState(() => toForm(item?.options));
@@ -73,7 +75,11 @@ function ItemDialog({ item, categories, onClose, onSaved }) {
 
     const payloadNames = namesPayload(names);
     const parsed = parsePrice(price);
-    const problem = !payloadNames ? "admin.errName" : parsed.error || (!categoryId && "admin.errCategory");
+    // An empty or zero cost clears it.
+    const parsedCost = costText.trim() ? parsePrice(costText) : { value: 0 };
+    if (parsedCost.error === "admin.errPriceZero") parsedCost.value = 0;
+    const costProblem = parsedCost.value === undefined && "admin.errCost";
+    const problem = !payloadNames ? "admin.errName" : parsed.error || costProblem || (!categoryId && "admin.errCategory");
 
     const parsedOptions = toPayload(options);
 
@@ -92,6 +98,7 @@ function ItemDialog({ item, categories, onClose, onSaved }) {
       }
 
       const payload = { ...payloadNames, price: parsed.value, image: url, available, category: { id: Number(categoryId) }, options: parsedOptions.options };
+      if (cost !== undefined) payload.cost = parsedCost.value;
       await (item ? updateItem(item.id, payload) : addItem(payload));
     });
   }
@@ -111,6 +118,20 @@ function ItemDialog({ item, categories, onClose, onSaved }) {
             className={`${inputClass} mt-1 font-normal rtl:text-right`}
           />
         </label>
+
+        {cost !== undefined && (
+          <label className="block text-xs font-semibold text-ink">
+            {t("admin.cost")}
+            <input
+              dir="ltr"
+              inputMode="decimal"
+              value={costText}
+              onChange={(e) => setCostText(e.target.value)}
+              className={`${inputClass} mt-1 font-normal rtl:text-right`}
+            />
+            <span className="block mt-1 text-[11px] font-normal text-muted">{t("admin.costHelp")}</span>
+          </label>
+        )}
 
         <label className="block text-xs font-semibold text-ink">
           {t("admin.category")}

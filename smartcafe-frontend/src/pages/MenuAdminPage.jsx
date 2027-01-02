@@ -4,7 +4,7 @@ import ItemDialog from "../components/MenuAdmin/ItemDialog";
 import CategoryDialog from "../components/MenuAdmin/CategoryDialog";
 import { inputClass, secondaryButton } from "../components/MenuAdmin/fields";
 import { getCategories, getMenuItems } from "../services/menuService";
-import { deleteCategory, deleteItem, updateAvailability } from "../services/menuAdminService";
+import { deleteCategory, deleteItem, getItemCosts, updateAvailability } from "../services/menuAdminService";
 import DrinkPhoto from "../components/DrinkPhoto/DrinkPhoto";
 import { useI18n } from "../i18n";
 import { autoDir } from "../utils/dir";
@@ -73,6 +73,8 @@ function MenuAdminPage() {
   const { t, itemName, errorText } = useI18n();
   const [categories, setCategories] = useState([]);
   const [items, setItems] = useState([]);
+  // null when the costs could not be loaded.
+  const [costs, setCosts] = useState(null);
   const [status, setStatus] = useState("loading");
   const [search, setSearch] = useState("");
   // {type: "item" | "category", record} while a dialog is open.
@@ -82,9 +84,10 @@ function MenuAdminPage() {
 
   const load = useCallback(async () => {
     try {
-      const [cats, list] = await Promise.all([getCategories(), getMenuItems()]);
+      const [cats, list, costMap] = await Promise.all([getCategories(), getMenuItems(), getItemCosts().catch(() => null)]);
       setCategories(cats);
       setItems(list);
+      setCosts(costMap);
       setStatus("ready");
     } catch {
       // A failed refresh keeps what is already on screen.
@@ -280,7 +283,7 @@ function MenuAdminPage() {
       )}
 
       {dialog?.type === "item" && (
-        <ItemDialog item={dialog.record} categories={categories} onClose={() => setDialog(null)} onSaved={handleSaved} />
+        <ItemDialog item={dialog.record} cost={costs ? costs[dialog.record?.id] ?? "" : undefined} categories={categories} onClose={() => setDialog(null)} onSaved={handleSaved} />
       )}
       {dialog?.type === "category" && (
         <CategoryDialog category={dialog.record} onClose={() => setDialog(null)} onSaved={handleSaved} />

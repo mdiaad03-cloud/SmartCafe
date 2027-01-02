@@ -20,6 +20,7 @@ const MESSAGES = [
   "category already exists",
   "category has items, move or delete them first",
   "price must be between 0 and 100000",
+  "cost must be between 0 and 100000",
   "image must be at most 500 KB",
   "image must be JPEG, PNG or WebP",
   "category not found",

@@ -1,6 +1,12 @@
 import api from "./api";
 
 // Menu management (cafe owner). Reading the menu stays in menuService.
+// What each item costs the cafe: {"<itemId>": cost}. Owner only.
+export async function getItemCosts() {
+  const { data } = await api.get("/api/item/costs");
+  return data;
+}
+
 export async function addCategory(category) {
   const { data } = await api.post("/api/category/addCategory", category);
   return data;
