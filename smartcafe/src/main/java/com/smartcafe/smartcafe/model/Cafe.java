@@ -45,6 +45,9 @@ public class Cafe {
     private String status;
     private LocalDate paidUntil;
     private LocalDateTime createdAt;
+    // Where the daily message goes, and the last business day one was sent for.
+    private String whatsapp;
+    private LocalDate messageDate;
     public boolean acceptsOrders(LocalDate today){
         return "ACTIVE".equals(status)&&paidUntil!=null&&!today.isAfter(paidUntil.plusDays(GRACE_DAYS));
     }

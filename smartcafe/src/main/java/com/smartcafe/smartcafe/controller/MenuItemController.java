@@ -40,12 +40,13 @@ public class MenuItemController {
             return new OptionGroup(id,name,nameAr,Boolean.TRUE.equals(required),Boolean.TRUE.equals(multiple),choices==null?List.of():choices.stream().filter(Objects::nonNull).map(ChoicePayload::toChoice).toList());
         }
     }
-    public record MenuItemPayload(String name,String nameAr,Double price,String image,Boolean available,CategoryRef category,List<GroupPayload> options){
+    public record MenuItemPayload(String name,String nameAr,Double price,String image,Boolean available,CategoryRef category,List<GroupPayload> options,Double cost){
         MenuItem toMenuItem(){
             MenuItem menuItem=new MenuItem();
             menuItem.setName(name);
             menuItem.setNameAr(nameAr);
             menuItem.setPrice(price!=null?price:0);
+            menuItem.setCost(cost);
             menuItem.setImage(image);
             menuItem.setAvailable(Boolean.TRUE.equals(available));
             menuItem.setOptions(options==null?null:options.stream().filter(Objects::nonNull).map(GroupPayload::toGroup).toList());
@@ -86,6 +87,10 @@ public class MenuItemController {
                 .header("Content-Security-Policy","default-src 'none'; sandbox")
                 .cacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable())
                 .body(image.getData());
+    }
+    @GetMapping("/costs")
+    public Map<Integer,Double> getCosts(){
+        return menuItemService.getCosts();
     }
     @GetMapping("/getAllCategories")
     public List<MenuItem> gMenuItems(){

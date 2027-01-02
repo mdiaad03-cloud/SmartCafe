@@ -73,7 +73,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST,"/api/category/addCategory","/api/item/addnewItem","/api/item/uploadImage","/api/tables/addTable","/api/tables/*/rotate-qr","/api/staff").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT,"/api/category/updateCategory/*","/api/item/updateItem/*","/api/item/updateAvailability/*","/api/tables/*","/api/staff/*","/api/cafe/settings").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE,"/api/category/deleteCategory/*","/api/item/deleteItem/*","/api/tables/*").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.GET,"/api/cafe/settings","/api/staff","/api/reports/summary","/api/reports/orders.csv").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET,"/api/cafe/settings","/api/item/costs","/api/staff","/api/reports/summary","/api/reports/orders.csv").hasRole("ADMIN")
                         // Platform owner
                         .requestMatchers(HttpMethod.GET,"/api/admin/overview","/api/admin/cafes","/api/admin/cafes/*/payments","/api/admin/cafes/*/activity").hasRole("SUPER_ADMIN")
                         .requestMatchers(HttpMethod.PUT,"/api/admin/cafes/*").hasRole("SUPER_ADMIN")

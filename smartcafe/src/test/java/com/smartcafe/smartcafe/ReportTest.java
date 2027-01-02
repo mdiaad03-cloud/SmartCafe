@@ -94,6 +94,79 @@ public class ReportTest extends IntegrationTest {
             .andExpect(jsonPath("$.topItems", hasSize(0)))
             .andExpect(jsonPath("$.previous.ordersCount").value(0));
     }
+    private String costed(Integer itemId,String cost) throws Exception{
+        Integer categoryId=read(ok(as(cafe.token(), get("/api/category/getAllCategories"))), "$[0].id");
+        return itemId==tea?itemJson("Tea", 20, categoryId, null).replaceFirst("\\{", "{\"cost\":"+cost+","):itemJson("Cake", 65.5, categoryId, null).replaceFirst("\\{", "{\"cost\":"+cost+",");
+    }
+    private void setCost(Integer itemId,String cost) throws Exception{
+        ok(as(cafe.token(), json(put("/api/item/updateItem/"+itemId), costed(itemId, cost))));
+    }
+    private String costs() throws Exception{
+        return ok(as(cafe.token(), get("/api/item/costs")));
+    }
+    @Test
+    void cost_isKept_cleared_andChecked() throws Exception{
+        assertEquals("{}", costs());
+        setCost(tea, "7.456");
+        assertEquals("{\""+tea+"\":7.46}", costs());
+        // Not sent: the saved cost stays.
+        setCost(tea, "null");
+        assertEquals("{\""+tea+"\":7.46}", costs());
+        for(String cost:List.of("-1", "100000.01", "\"NaN\"", "\"Infinity\"")){
+            fails(400, "cost must be between 0 and 100000", as(cafe.token(), json(put("/api/item/updateItem/"+tea), costed(tea, cost))));
+        }
+        setCost(tea, "0");
+        assertEquals("{}", costs());
+        setCost(tea, "100000");
+        ok(as(cafe.token(), delete("/api/item/deleteItem/"+tea)));
+        assertEquals("{}", costs());
+    }
+    @Test
+    void cost_isNeverShownToGuests() throws Exception{
+        setCost(tea, "7");
+        Integer categoryId=read(ok(as(cafe.token(), get("/api/category/getAllCategories"))), "$[0].id");
+        List<String> answers=new java.util.ArrayList<>();
+        answers.add(ok(get("/api/item/getAllCategories").header("X-Cafe", cafe.slug())));
+        answers.add(ok(get("/api/item/category/"+categoryId).header("X-Cafe", cafe.slug())));
+        answers.add(ok(addToCart(guest, tea, 1, "A")));
+        answers.add(ok(as(guest, get("/api/cart"))));
+        String placed=ok(as(guest, post("/api/orders")));
+        answers.add(placed);
+        answers.add(ok(as(guest, get("/api/orders/"+read(placed, "$.id")))));
+        answers.add(ok(as(guest, get("/api/session/bill"))));
+        for(String answer:answers){
+            assertFalse(answer.contains("\"cost\""), answer);
+        }
+    }
+    @Test
+    void profit_countsPaidPiecesWithACost_ofThisCafeOnly() throws Exception{
+        String path="/api/reports/summary";
+        orderAt(DAY.atTime(9, 0), tea, 1, "CASH");
+        mockMvc.perform(report(path, DAY, DAY))
+            .andExpect(jsonPath("$.profit").value(nullValue()))
+            .andExpect(jsonPath("$.uncostedCount").value(1));
+        setCost(tea, "5");
+        orderAt(DAY.atTime(10, 0), tea, 2, "CASH");
+        orderAt(DAY.atTime(11, 0), cake, 3, "CASH");
+        orderAt(DAY.atTime(12, 0), tea, 4, null);
+        Integer cancelled=orderAt(DAY.atTime(13, 0), tea, 5, null);
+        ok(as(cafe.token(), put("/api/orders/"+cancelled+"/status").param("status", "CANCELLED")));
+        TestCafe other=newCafe();
+        changeCafe(other.id(), c->c.setPaidUntil(LocalDate.of(2028, 1, 1)));
+        Integer otherItem=addItem(other, "Juice", 100);
+        Integer otherOrder=read(order(sitAt(other, 1), otherItem, 7, "B"), "$.id");
+        ok(as(other.token(), put("/api/orders/"+otherOrder+"/confirm-payment")));
+        // 3 paid teas x (20 - 5). The service charge is not part of it.
+        mockMvc.perform(report(path, DAY, DAY))
+            .andExpect(jsonPath("$.profit").value(45.0))
+            .andExpect(jsonPath("$.uncostedCount").value(3));
+        mockMvc.perform(as(other.token(), get(path).param("from", DAY.toString()).param("to", DAY.toString())))
+            .andExpect(jsonPath("$.profit").value(nullValue()))
+            .andExpect(jsonPath("$.uncostedCount").value(7));
+        mockMvc.perform(report(path, DAY.plusDays(1), DAY.plusDays(1)))
+            .andExpect(jsonPath("$.profit").value(nullValue()))
+            .andExpect(jsonPath("$.uncostedCount").value(0));
+    }
     @Test
     void range_isLimited() throws Exception{
         for(String path:List.of("/api/reports/summary", "/api/reports/orders.csv")){

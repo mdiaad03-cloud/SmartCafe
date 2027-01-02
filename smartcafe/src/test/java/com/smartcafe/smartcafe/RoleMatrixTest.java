@@ -44,7 +44,7 @@ public class RoleMatrixTest extends IntegrationTest {
         all(Access.ORDER, "GET /api/orders/{orderId}");
         all(Access.STAFF, "GET /api/auth/me","PUT /api/auth/profile","POST /api/auth/change-password","GET /api/orders","PUT /api/orders/{orderId}/status","GET /api/service-requests","PUT /api/service-requests/{id}/done");
         all(Access.CASH_DESK, "PUT /api/orders/{orderId}/confirm-payment","PUT /api/session/end/{tableId}","GET /api/bookings","GET /api/session/codes","POST /api/session/open/{tableId}");
-        all(Access.ADMIN, "POST /api/category/addCategory","PUT /api/category/updateCategory/{id}","DELETE /api/category/deleteCategory/{id}","POST /api/item/addnewItem","PUT /api/item/updateItem/{id}","PUT /api/item/updateAvailability/{id}","DELETE /api/item/deleteItem/{id}","POST /api/item/uploadImage",
+        all(Access.ADMIN, "POST /api/category/addCategory","PUT /api/category/updateCategory/{id}","DELETE /api/category/deleteCategory/{id}","POST /api/item/addnewItem","PUT /api/item/updateItem/{id}","PUT /api/item/updateAvailability/{id}","DELETE /api/item/deleteItem/{id}","POST /api/item/uploadImage","GET /api/item/costs",
             "GET /api/tables/qr-codes","POST /api/tables/addTable","PUT /api/tables/{id}","DELETE /api/tables/{id}","POST /api/tables/{id}/rotate-qr","GET /api/cafe/settings","PUT /api/cafe/settings");
         all(Access.ADMIN_PRO, "GET /api/staff","POST /api/staff","PUT /api/staff/{id}","GET /api/reports/summary","GET /api/reports/orders.csv");
         all(Access.PLATFORM, "GET /api/admin/overview","GET /api/admin/cafes","PUT /api/admin/cafes/{id}","GET /api/admin/cafes/{id}/payments","POST /api/admin/cafes/{id}/payments",
