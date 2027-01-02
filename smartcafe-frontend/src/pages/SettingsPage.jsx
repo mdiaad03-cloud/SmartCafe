@@ -1,3 +1,4 @@
+import PaymobSandbox from "../components/PaymobSandbox";
 import { useEffect, useState } from "react";
 import { useDashboard } from "../components/Dashboard/context";
 import { errorKey } from "../components/Dashboard/errors";
@@ -75,6 +76,7 @@ function SubscriptionCard({ subscription }) {
           {t(`own.super.${state}`)}
         </span>
       </div>
+      {import.meta.env.VITE_PAYMOB_SANDBOX === "true" && subscription.plan && <PaymobSandbox plan={subscription.plan} />}
       <dl className="grid grid-cols-2 gap-3 text-sm">
         <div>
           <dt className="text-xs text-muted">{t("own.set.subPlan")}</dt>

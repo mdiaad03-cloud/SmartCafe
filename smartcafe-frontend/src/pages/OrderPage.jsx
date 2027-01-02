@@ -1,3 +1,4 @@
+import PaymobSandbox from "../components/PaymobSandbox";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import OrderTracker from "../components/OrderTracker/OrderTracker";
@@ -141,6 +142,7 @@ function OrderPage() {
           />
         )}
 
+        {import.meta.env.VITE_PAYMOB_SANDBOX === "true" && !cancelled && order.paymentStatus === "UNPAID" && <PaymobSandbox order={order} />}
         <TableActions sessionToken={readStoredSession()?.sessionToken} />
 
         <div className="space-y-2">

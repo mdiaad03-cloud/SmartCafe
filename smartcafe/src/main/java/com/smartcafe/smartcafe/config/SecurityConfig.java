@@ -40,6 +40,8 @@ public class SecurityConfig {
                         .accessDeniedHandler((request,response,e)->sendError(response,HttpServletResponse.SC_FORBIDDEN,"not allowed")))
                 .authorizeHttpRequests(auth->auth
                         .requestMatchers("/error","/","/index.html","/favicon.ico").permitAll()
+                        .requestMatchers(HttpMethod.POST,"/api/paymob/orders/*","/api/paymob/notify/*","/api/paymob/renew").permitAll()
+                        .requestMatchers(HttpMethod.POST,"/api/paymob/subscribe","/api/paymob/cancel").hasRole("ADMIN")
                         // Everyone. The services check the cafe and the table session.
                         .requestMatchers(HttpMethod.POST,"/api/auth/login","/api/signup").permitAll()
                         .requestMatchers(HttpMethod.GET,"/api/cafe").permitAll()
