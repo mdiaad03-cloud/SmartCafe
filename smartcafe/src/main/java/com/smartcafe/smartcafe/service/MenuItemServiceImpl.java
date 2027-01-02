@@ -4,6 +4,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import com.smartcafe.smartcafe.exception.BusinessException;
 import com.smartcafe.smartcafe.model.Category;
 import com.smartcafe.smartcafe.model.MenuImage;
@@ -57,6 +58,10 @@ public class MenuItemServiceImpl implements  MenuItemService{
     public List<MenuItem> getAllMenuitem (){
         return menuItemRepository.findActive();
     }
+    @Override
+    public Map<Integer,Double> getCosts(){
+        return menuItemRepository.findActive().stream().filter(m->m.getCost()!=null).collect(Collectors.toMap(MenuItem::getId, MenuItem::getCost));
+    }
     @Override 
     public List<MenuItem>getMenuItemsByCategoryid(Integer categoryid){
         return menuItemRepository.findActiveByCategoryId(categoryid);
@@ -83,6 +88,10 @@ public class MenuItemServiceImpl implements  MenuItemService{
         if(!Double.isFinite(price)||price>100000||Money.of(price).signum()<=0){
             throw new BusinessException("price must be between 0 and 100000");
         }
+        Double cost=body.getCost();
+        if(cost!=null&&(!Double.isFinite(cost)||cost<0||cost>100000)){
+            throw new BusinessException("cost must be between 0 and 100000");
+        }
         Integer categoryId=body.getCategory()!=null?body.getCategory().getId():null;
         Category category=categoryId==null?null:categoryRepository.findById(categoryId).orElse(null);
         if(category==null||Boolean.TRUE.equals(category.getArchived())){
@@ -98,6 +107,10 @@ public class MenuItemServiceImpl implements  MenuItemService{
         target.setNameAr(nameAr);
         target.setPrice(Money.of(price).doubleValue());
         target.setOptions(options);
+        // A client that does not send the cost leaves it as it is. 0 clears it.
+        if(cost!=null){
+            target.setCost(cost==0?null:Money.of(cost).doubleValue());
+        }
         target.setCategory(category);
         target.setImage(image);
         target.setAvailable(body.isAvailable());

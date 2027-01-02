@@ -333,6 +333,7 @@ public class CafeOperationsTest extends IntegrationTest {
             .andExpect(jsonPath("$.plan").value("PRO"))
             .andExpect(jsonPath("$.trial").value(true))
             .andExpect(jsonPath("$.daysLeft").value(14))
+            .andExpect(jsonPath("$.dailyMessage").value(false))
             .andExpect(jsonPath("$.status").value("ACTIVE"));
         mockMvc.perform(get("/api/cafe").header("X-Cafe", cafe.slug()))
             .andExpect(status().isOk())

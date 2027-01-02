@@ -38,7 +38,7 @@ public class TableSessionServiceImpTest {
     private final CafeTable cafeTable=new CafeTable();
     @BeforeEach
     void setup(){
-        tableSessionService=new TableSessionServiceImp(tableSessionRepository, cafeTableRepository, orderRepository, serviceRequestRepository, cafeService, new CafeClock(Clock.systemUTC()), new TableCodes("test-secret-012345678901234567890123"), new RateLimiter(new RateLimitProperties(), Clock.systemUTC()));
+        tableSessionService=new TableSessionServiceImp(tableSessionRepository, cafeTableRepository, orderRepository, serviceRequestRepository, cafeService, new CafeClock(Clock.systemUTC()), new TableCodes("test-secret-012345678901234567890123", new CafeClock(Clock.systemUTC())), new RateLimiter(new RateLimitProperties(), Clock.systemUTC()));
         cafeTable.setId(1);
         cafeTable.setNumber(4);
         cafeTable.setStatus("AVAILABLE");

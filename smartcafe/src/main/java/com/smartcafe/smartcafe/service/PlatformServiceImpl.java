@@ -2,14 +2,21 @@ package com.smartcafe.smartcafe.service;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.smartcafe.smartcafe.dto.CafeActivity;
+import com.smartcafe.smartcafe.dto.NewCafePayload;
+import com.smartcafe.smartcafe.dto.NewCafeView;
+import com.smartcafe.smartcafe.dto.OwnerAccessPayload;
+import com.smartcafe.smartcafe.dto.OwnerAccessView;
 import com.smartcafe.smartcafe.dto.PaymentPayload;
 import com.smartcafe.smartcafe.dto.PlatformCafe;
 import com.smartcafe.smartcafe.dto.PlatformCafePayload;
@@ -29,12 +36,16 @@ import lombok.AllArgsConstructor;
 public class PlatformServiceImpl implements PlatformService {
     private static final int ACTIVITY_DAYS=30;
     private static final double MAX_AMOUNT=1000000;
+    private static final int CHART_DAYS=14;
+    private static final int TOP_ITEMS=5;
     private final CafeRepository cafeRepository;
     private final AppUsersRepository appUsersRepository;
     private final SubscriptionPaymentRepository subscriptionPaymentRepository;
     private final PlatformStatsRepository platformStatsRepository;
     private final CafeService cafeService;
     private final CafeClock cafeClock;
+    private final CafeCreator cafeCreator;
+    private final PasswordEncoder passwordEncoder;
     @Override
     @Transactional(readOnly=true)
     public PlatformOverview getOverview(){
@@ -63,7 +74,16 @@ public class PlatformServiceImpl implements PlatformService {
                 mrr+=Plans.price(cafe.getPlan());
             }
         }
-        return new PlatformOverview(cafes.size(), paying, trials, expired, suspended, mrr, Money.of(platformStatsRepository.sumPaymentsSince(monthStart)).doubleValue(), signups);
+        long ordersToday=0;
+        double revenueToday=0;
+        for(Map.Entry<Integer,PlatformStatsRepository.DayTotals> day:platformStatsRepository.findDay(cafeClock.businessDate()).entrySet()){
+            if(!Cafe.FIRST_ID.equals(day.getKey())){
+                ordersToday+=day.getValue().orders();
+                revenueToday+=day.getValue().revenue();
+            }
+        }
+        return new PlatformOverview(cafes.size(), paying, trials, expired, suspended, mrr, Money.of(platformStatsRepository.sumPaymentsSince(monthStart)).doubleValue(), signups,
+            ordersToday, Money.of(revenueToday).doubleValue());
     }
     @Override
     @Transactional(readOnly=true)
@@ -126,20 +146,78 @@ public class PlatformServiceImpl implements PlatformService {
         }
         return subscriptionPaymentRepository.findByCafeIdOrderByIdDesc(id);
     }
+    @Override
+    @Transactional
+    public NewCafeView addCafe(NewCafePayload payload){
+        String plan=payload.plan()!=null?payload.plan():Plans.PRO;
+        if(!Plans.isPlan(plan)){
+            throw new BusinessException("invalid plan");
+        }
+        String password=Passwords.generate();
+        CafeCreator.NewCafe created=cafeCreator.create(payload.cafeName(), payload.ownerName(), payload.phone(), payload.email(), password, plan);
+        return new NewCafeView(toViews(List.of(created.cafe())).get(0), created.owner().getEmail(), password);
+    }
+    @Override
+    @Transactional
+    public OwnerAccessView renewOwnerAccess(Integer id,OwnerAccessPayload payload){
+        if(Cafe.FIRST_ID.equals(id)){
+            throw new BusinessException("platform cafe has no separate owner");
+        }
+        // The cafe row keeps two requests from creating two owners.
+        Cafe cafe=lockCafe(id);
+        String password=Passwords.generate();
+        List<AppUsers> admins=appUsersRepository.findLockedAdmins(cafe.getId());
+        if(admins.isEmpty()){
+            AppUsers owner=cafeCreator.addOwner(cafe.getId(), payload!=null?payload.ownerName():null, payload!=null?payload.email():null, password);
+            return new OwnerAccessView(owner.getEmail(), password);
+        }
+        AppUsers owner=admins.get(0);
+        owner.setPassword(passwordEncoder.encode(password));
+        owner.killTokens();
+        owner.setActive(true);
+        appUsersRepository.save(owner);
+        return new OwnerAccessView(owner.getEmail(), password);
+    }
+    @Override
+    @Transactional(readOnly=true)
+    public CafeActivity getActivity(Integer id){
+        if(!cafeRepository.existsById(id)){
+            throw BusinessException.notFound("cafe not found");
+        }
+        LocalDate today=cafeClock.businessDate();
+        LocalDate from=today.minusDays(CHART_DAYS-1);
+        Map<LocalDate,PlatformStatsRepository.DayTotals> totals=platformStatsRepository.findDaysOfCafe(id, from, today);
+        List<CafeActivity.Day> days=from.datesUntil(today.plusDays(1)).map(date->{
+            PlatformStatsRepository.DayTotals day=totals.getOrDefault(date, PlatformStatsRepository.DayTotals.NONE);
+            return new CafeActivity.Day(date, Money.of(day.revenue()).doubleValue(), day.orders());
+        }).toList();
+        PlatformStatsRepository.DayTotals now=totals.getOrDefault(today, PlatformStatsRepository.DayTotals.NONE);
+        return new CafeActivity(days.get(days.size()-1), Money.of(now.unpaid()).doubleValue(), now.cancelled(), days,
+            platformStatsRepository.findTopItemsOfCafe(id, today.minusDays(ACTIVITY_DAYS-1), today, TOP_ITEMS));
+    }
     private Cafe lockCafe(Integer id){
         return cafeRepository.findLockedById(id).orElseThrow(()->BusinessException.notFound("cafe not found"));
     }
     private List<PlatformCafe> toViews(List<Cafe> cafes){
         Map<Integer,AppUsers> owners=new HashMap<>();
-        appUsersRepository.findOwners().forEach(user->owners.putIfAbsent(user.getCafeId(), user));
+        Set<Integer> withOwner=new HashSet<>();
+        appUsersRepository.findOwners().forEach(user->{
+            owners.putIfAbsent(user.getCafeId(), user);
+            if(user.isUsable()){
+                withOwner.add(user.getCafeId());
+            }
+        });
         Map<Integer,Long> tables=platformStatsRepository.countTables();
         Map<Integer,PlatformStatsRepository.OrderActivity> orders=platformStatsRepository.findOrderActivity(cafeClock.businessDate().minusDays(ACTIVITY_DAYS));
+        Map<Integer,PlatformStatsRepository.DayTotals> days=platformStatsRepository.findDay(cafeClock.businessDate());
         return cafes.stream().map(cafe->{
             AppUsers owner=owners.get(cafe.getId());
             PlatformStatsRepository.OrderActivity activity=orders.get(cafe.getId());
+            PlatformStatsRepository.DayTotals today=days.getOrDefault(cafe.getId(), PlatformStatsRepository.DayTotals.NONE);
             return new PlatformCafe(cafe.getId(), cafe.getSlug(), cafe.getName(), cafe.getNameAr(), cafe.getPhone(), owner!=null?owner.getName():null, owner!=null?owner.getEmail():null,
                 cafe.getStatus(), cafe.getPlan(), cafe.isTrial(), cafeService.isActive(cafe), cafe.getPaidUntil(), cafeService.daysLeft(cafe), cafe.getCreatedAt(),
-                tables.getOrDefault(cafe.getId(), 0L), activity!=null?activity.recent():0, activity!=null?activity.lastAt():null);
+                tables.getOrDefault(cafe.getId(), 0L), activity!=null?activity.recent():0, activity!=null?activity.lastAt():null,
+                today.orders(), Money.of(today.revenue()).doubleValue(), withOwner.contains(cafe.getId()));
         }).toList();
     }
 }

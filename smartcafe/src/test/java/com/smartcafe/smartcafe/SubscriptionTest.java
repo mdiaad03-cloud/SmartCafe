@@ -76,6 +76,39 @@ public class SubscriptionTest extends IntegrationTest {
         }
     }
     @Test
+    void suspendedCafe_blocksStaffToo_expiredCafeDoesNot() throws Exception{
+        for(boolean suspended:new boolean[]{true, false}){
+            TestCafe cafe=newCafe();
+            String cashier=newStaff(cafe, "CASHIER");
+            Integer itemId=addItem(cafe, "Tea", 10);
+            String qr=qrToken(cafe, 1);
+            Guest guest=sitAt(cafe, 1);
+            Guest leaving=sitAt(cafe, 2);
+            Integer openOrder=read(order(leaving, itemId, 1, "A"), "$.id");
+            List<Supplier<MockHttpServletRequestBuilder>> calls=List.of(
+                ()->as(cashier, post("/api/session/start/"+qr)),
+                ()->as(cashier, post("/api/session/open/"+guest.tableId())),
+                ()->as(cashier, addToCart(guest, itemId, 1, "A")),
+                ()->as(cashier, as(guest, post("/api/orders"))));
+            if(suspended){
+                ok(as(superAdmin(), json(put("/api/admin/cafes/"+cafe.id()), "{\"status\":\"SUSPENDED\"}")));
+                for(Supplier<MockHttpServletRequestBuilder> call:calls){
+                    fails(423, "cafe is not accepting orders", call.get());
+                }
+            }else{
+                endSubscription(cafe);
+            }
+            ok(as(cashier, put("/api/orders/"+openOrder+"/confirm-payment")));
+            ok(as(cashier, put("/api/session/end/"+leaving.tableId())));
+            if(suspended){
+                ok(as(superAdmin(), json(put("/api/admin/cafes/"+cafe.id()), "{\"status\":\"ACTIVE\"}")));
+            }
+            for(Supplier<MockHttpServletRequestBuilder> call:calls){
+                ok(call.get());
+            }
+        }
+    }
+    @Test
     void payment_extends_endsTrial_andIsListed() throws Exception{
         TestCafe cafe=newCafe();
         LocalDate trialEnd=today().plusDays(14);

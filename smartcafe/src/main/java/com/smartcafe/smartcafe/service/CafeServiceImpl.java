@@ -6,6 +6,7 @@ import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.smartcafe.smartcafe.config.UltraMsgProperties;
 import com.smartcafe.smartcafe.dto.CafeInfo;
 import com.smartcafe.smartcafe.dto.CafeSettings;
 import com.smartcafe.smartcafe.dto.CafeSettingsPayload;
@@ -24,6 +25,7 @@ public class CafeServiceImpl implements CafeService {
     private final CafeRepository cafeRepository;
     private final MenuImages menuImages;
     private final CafeClock cafeClock;
+    private final UltraMsgProperties ultraMsg;
     @Override
     public Cafe getCurrentCafe(){
         return cafeRepository.findById(TenantContext.get()).orElseThrow(()->BusinessException.notFound("cafe not found"));
@@ -32,11 +34,11 @@ public class CafeServiceImpl implements CafeService {
     public Cafe lockCurrentCafe(){
         return cafeRepository.findLockedById(TenantContext.get()).orElseThrow(()->BusinessException.notFound("cafe not found"));
     }
-    // Only guests are stopped when the subscription ended. Staff can still finish open orders.
+    // An ended subscription stops only guests, so staff can finish open orders. A suspended cafe takes no orders from anybody.
     @Override
     public Cafe checkAcceptingOrders(){
         Cafe cafe=getCurrentCafe();
-        if(!CurrentStaff.isSignedIn()&&!isActive(cafe)){
+        if("SUSPENDED".equals(cafe.getStatus())||(!CurrentStaff.isSignedIn()&&!isActive(cafe))){
             throw new BusinessException(HttpStatus.LOCKED, "cafe is not accepting orders");
         }
         return cafe;
@@ -58,6 +60,8 @@ public class CafeServiceImpl implements CafeService {
         String name=Texts.required(payload.name(), 80, "name");
         String nameAr=Texts.optional(payload.nameAr(), 80, "name");
         String phone=Texts.clean(payload.phone()).isEmpty()?null:Texts.phone(payload.phone());
+        // A client that does not send the number leaves it as it is. Empty clears it.
+        String whatsapp=payload.whatsapp()==null?cafe.getWhatsapp():Texts.clean(payload.whatsapp()).isEmpty()?null:Texts.phone(payload.whatsapp());
         String accentColor=Texts.orNull(Texts.clean(payload.accentColor()));
         if(accentColor!=null&&!COLOR.matcher(accentColor).matches()){
             throw new BusinessException("invalid color");
@@ -78,6 +82,7 @@ public class CafeServiceImpl implements CafeService {
         cafe.setName(name);
         cafe.setNameAr(nameAr);
         cafe.setPhone(phone);
+        cafe.setWhatsapp(whatsapp);
         cafe.setAccentColor(accentColor);
         cafe.setInstapayHandle(instapayHandle);
         cafe.setServiceRate(BigDecimal.valueOf(serviceRate).setScale(4, RoundingMode.HALF_UP).doubleValue());
@@ -96,7 +101,7 @@ public class CafeServiceImpl implements CafeService {
         return new CafeInfo(cafe.getSlug(), cafe.getName(), cafe.getNameAr(), cafe.getLogo(), cafe.getAccentColor(), cafe.getServiceRate(), cafe.getPhone(), cafe.getInstapayHandle(), cafe.isBookingEnabled(), isActive(cafe));
     }
     private CafeSettings toSettings(Cafe cafe){
-        return new CafeSettings(cafe.getSlug(), cafe.getName(), cafe.getNameAr(), cafe.getLogo(), cafe.getAccentColor(), cafe.getServiceRate(), cafe.getPhone(), cafe.getInstapayHandle(), cafe.isBookingEnabled(), isActive(cafe), cafe.getPlan(), cafe.isTrial(), cafe.getPaidUntil(), daysLeft(cafe), cafe.getStatus());
+        return new CafeSettings(cafe.getSlug(), cafe.getName(), cafe.getNameAr(), cafe.getLogo(), cafe.getAccentColor(), cafe.getServiceRate(), cafe.getPhone(), cafe.getInstapayHandle(), cafe.isBookingEnabled(), isActive(cafe), cafe.getPlan(), cafe.isTrial(), cafe.getPaidUntil(), daysLeft(cafe), cafe.getStatus(), cafe.getWhatsapp(), ultraMsg.isOn());
     }
     @Override
     public CafeStatus toStatus(Cafe cafe){

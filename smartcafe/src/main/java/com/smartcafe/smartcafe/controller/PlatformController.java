@@ -8,6 +8,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import com.smartcafe.smartcafe.dto.CafeActivity;
+import com.smartcafe.smartcafe.dto.NewCafePayload;
+import com.smartcafe.smartcafe.dto.NewCafeView;
+import com.smartcafe.smartcafe.dto.OwnerAccessPayload;
+import com.smartcafe.smartcafe.dto.OwnerAccessView;
 import com.smartcafe.smartcafe.dto.PaymentPayload;
 import com.smartcafe.smartcafe.dto.PlatformCafe;
 import com.smartcafe.smartcafe.dto.PlatformCafePayload;
@@ -39,5 +44,17 @@ public class PlatformController {
     @GetMapping("/cafes/{id}/payments")
     public List<SubscriptionPayment> getPayments(@PathVariable Integer id){
         return platformService.getPayments(id);
+    }
+    @PostMapping("/cafes")
+    public NewCafeView addCafe(@RequestBody NewCafePayload payload){
+        return platformService.addCafe(payload);
+    }
+    @PostMapping("/cafes/{id}/owner-access")
+    public OwnerAccessView renewOwnerAccess(@PathVariable Integer id,@RequestBody(required=false) OwnerAccessPayload payload){
+        return platformService.renewOwnerAccess(id,payload);
+    }
+    @GetMapping("/cafes/{id}/activity")
+    public CafeActivity getActivity(@PathVariable Integer id){
+        return platformService.getActivity(id);
     }
 }

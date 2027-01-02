@@ -298,6 +298,28 @@ public class PostgresUpgradeTest extends IntegrationTest {
         assertEquals(1, bookings.stream().filter(s->s==200).count(), bookings::toString);
         assertEquals(5, bookings.stream().filter(s->s==409).count(), bookings::toString);
     }
+    @Test
+    void platformOwner_managesACafe_onPostgres() throws Exception{
+        String admin=oldAdmin();
+        TestCafe cafe=newCafe();
+        Guest guest=sitAt(cafe, 1);
+        String order=order(guest, addItem(cafe, "Tea", 10), 2, "A");
+        ok(as(cafe.token(), put("/api/orders/"+read(order, "$.id")+"/confirm-payment")));
+        mockMvc.perform(as(admin, get("/api/admin/cafes/"+cafe.id()+"/activity")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.today.revenue").value(22.4))
+            .andExpect(jsonPath("$.today.orders").value(1))
+            .andExpect(jsonPath("$.days", hasSize(14)))
+            .andExpect(jsonPath("$.days[13].revenue").value(22.4))
+            .andExpect(jsonPath("$.topItems[0].name").value("Tea"))
+            .andExpect(jsonPath("$.topItems[0].quantity").value(2));
+        mockMvc.perform(as(admin, get("/api/admin/cafes").param("query", cafe.slug()))).andExpect(jsonPath("$[0].revenueToday").value(22.4)).andExpect(jsonPath("$[0].hasOwner").value(true));
+        // The lock on the cafe row lets only one of these create the owner. The others renew the password.
+        jdbcTemplate.update("delete from app_users where cafe_id=?", cafe.id());
+        List<Integer> statuses=parallel(4, ()->mockMvc.perform(as(admin, json(post("/api/admin/cafes/"+cafe.id()+"/owner-access"), "{\"ownerName\":\"New\",\"email\":\"new-"+cafe.email()+"\"}"))).andReturn().getResponse().getStatus());
+        assertEquals(List.of(200, 200, 200, 200), statuses);
+        assertEquals(1, count("select count(*) from app_users where cafe_id="+cafe.id()));
+    }
     private <T> List<T> parallel(int times,Callable<T> work) throws Exception{
         ExecutorService pool=Executors.newFixedThreadPool(times);
         try{
