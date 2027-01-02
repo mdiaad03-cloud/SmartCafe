@@ -16,6 +16,8 @@ import java.util.Optional;
 @Service
 public class JwtServiceImpl implements JwtService{
     private static final String VERSION="ver";
+    private static final String CAFE="cafe";
+    private static final long SUPPORT_EXPIRATION_MS=3600000;
     // Our own tokens are about 200 characters.
     private static final int MAX_TOKEN_LENGTH=1000;
     private final SecretKey signingKey;
@@ -30,11 +32,21 @@ public class JwtServiceImpl implements JwtService{
     }
     @Override
     public String generateToken(AppUsers users){
+        return build(users,null,jwtExpirationMs);
+    }
+    @Override
+    public String generateSupportToken(AppUsers users,Integer cafeId){
+        return build(users,cafeId,SUPPORT_EXPIRATION_MS);
+    }
+    // A null cafe leaves the claim out.
+    private String build(AppUsers users,Integer cafeId,long expirationMs){
+        long now=System.currentTimeMillis();
         return Jwts.builder()
                 .subject(String.valueOf(users.getId()))
                 .claim(VERSION,users.currentTokenVersion())
-                .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis()+jwtExpirationMs))
+                .claim(CAFE,cafeId)
+                .issuedAt(new Date(now))
+                .expiration(new Date(now+expirationMs))
                 .signWith(signingKey)
                 .compact();
     }
@@ -51,7 +63,7 @@ public class JwtServiceImpl implements JwtService{
             if(version==null||claims.getExpiration()==null){
                 return Optional.empty();
             }
-            return Optional.of(new StaffToken(Integer.valueOf(claims.getSubject()),version));
+            return Optional.of(new StaffToken(Integer.valueOf(claims.getSubject()),version,claims.get(CAFE,Integer.class)));
         }catch(JwtException|IllegalArgumentException e){
             return Optional.empty();
         }

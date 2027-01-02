@@ -24,7 +24,12 @@ public class TenantLookup {
         return jwtService.readToken(jwt).flatMap(token->appUsersRepository.findStaffUser(token.userId())
             .filter(staff->staff.role()!=null&&!Boolean.FALSE.equals(staff.active()))
             .filter(staff->token.version()==(staff.tokenVersion()!=null?staff.tokenVersion():0))
-            .filter(staff->StaffRoles.worksOnPlan(staff.role(), staff.plan())));
+            .filter(staff->StaffRoles.worksOnPlan(staff.role(), staff.plan()))
+            .flatMap(staff->token.supportCafeId()==null?Optional.of(staff):enterCafe(staff, token.supportCafeId())));
+    }
+    // Comes after the checks on the real user, so support ends at once when the platform owner is switched off, changes the password or loses the role.
+    private Optional<StaffUser> enterCafe(StaffUser staff,Integer cafeId){
+        return staff.isSuperAdmin()?cafeRepository.findById(cafeId).map(cafe->staff.forSupport(cafe.getId(), cafe.getPlan())):Optional.empty();
     }
     public Optional<Integer> findCafeByQrToken(String qrToken){
         return asRoot(()->cafeTableRepository.findCafeIdByQrToken(qrToken));

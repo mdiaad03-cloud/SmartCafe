@@ -314,6 +314,8 @@ public class PostgresUpgradeTest extends IntegrationTest {
             .andExpect(jsonPath("$.topItems[0].name").value("Tea"))
             .andExpect(jsonPath("$.topItems[0].quantity").value(2));
         mockMvc.perform(as(admin, get("/api/admin/cafes").param("query", cafe.slug()))).andExpect(jsonPath("$[0].revenueToday").value(22.4)).andExpect(jsonPath("$[0].hasOwner").value(true));
+        mockMvc.perform(as((String)read(ok(as(admin, post("/api/admin/cafes/"+cafe.id()+"/support"))), "$.token"), get("/api/auth/me"))).andExpect(status().isOk()).andExpect(jsonPath("$.cafe.id").value(cafe.id()));
+        mockMvc.perform(as(admin, get("/api/admin/cafes/"+cafe.id()+"/support"))).andExpect(status().isOk()).andExpect(jsonPath("$[*].email", contains("admin@smartcafe.com")));
         // The lock on the cafe row lets only one of these create the owner. The others renew the password.
         jdbcTemplate.update("delete from app_users where cafe_id=?", cafe.id());
         List<Integer> statuses=parallel(4, ()->mockMvc.perform(as(admin, json(post("/api/admin/cafes/"+cafe.id()+"/owner-access"), "{\"ownerName\":\"New\",\"email\":\"new-"+cafe.email()+"\"}"))).andReturn().getResponse().getStatus());

@@ -12,6 +12,7 @@ import com.smartcafe.smartcafe.dto.ChangePasswordPayload;
 import com.smartcafe.smartcafe.dto.LoginPayload;
 import com.smartcafe.smartcafe.dto.ProfilePayload;
 import com.smartcafe.smartcafe.dto.SignupPayload;
+import com.smartcafe.smartcafe.dto.StaffUser;
 import com.smartcafe.smartcafe.exception.BusinessException;
 import com.smartcafe.smartcafe.model.AppUsers;
 import com.smartcafe.smartcafe.model.Cafe;
@@ -66,20 +67,20 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional(readOnly=true)
     public AuthView me(){
-        AppUsers user=appUsersRepository.findById(CurrentStaff.get().id()).orElseThrow(()->BusinessException.notFound("user not found"));
-        return toView(user, getCafe(user), null);
+        StaffUser staff=CurrentStaff.get();
+        return new AuthView(null, staff.email(), staff.name()!=null?staff.name():"", staff.role(), cafeService.toStatus(cafeService.getCurrentCafe()));
     }
     @Override
     @Transactional
     public AuthView updateProfile(ProfilePayload payload){
-        AppUsers user=appUsersRepository.findLockedById(CurrentStaff.get().id()).orElseThrow(()->BusinessException.notFound("user not found"));
+        AppUsers user=lockOwnAccount();
         user.setName(Texts.required(payload.name(), 80, "name"));
         return toView(appUsersRepository.save(user), getCafe(user), null);
     }
     @Override
     @Transactional
     public AuthView changePassword(ChangePasswordPayload payload,String clientAddress){
-        AppUsers user=appUsersRepository.findLockedById(CurrentStaff.get().id()).orElseThrow(()->BusinessException.notFound("user not found"));
+        AppUsers user=lockOwnAccount();
         checkGuesses(user.getEmail(), clientAddress);
         if(payload==null||payload.currentPassword()==null||payload.currentPassword().getBytes(StandardCharsets.UTF_8).length>72||!passwordEncoder.matches(payload.currentPassword(), user.getPassword())){
             throw new BusinessException("current password is wrong");
@@ -98,6 +99,15 @@ public class AuthServiceImpl implements AuthService {
         }
         CafeCreator.NewCafe created=cafeCreator.create(payload.cafeName(), payload.ownerName(), payload.phone(), payload.email(), payload.password(), Plans.PRO);
         return toView(created.owner(), created.cafe(), jwtService.generateToken(created.owner()));
+    }
+    // In support mode the signed-in cafe is not the cafe of the account. A support token must not change the platform owner's account or get a full token from it.
+    private AppUsers lockOwnAccount(){
+        StaffUser staff=CurrentStaff.get();
+        AppUsers user=appUsersRepository.findLockedById(staff.id()).orElseThrow(()->BusinessException.notFound("user not found"));
+        if(!staff.cafeId().equals(user.getCafeId())){
+            throw BusinessException.forbidden("not available in support mode");
+        }
+        return user;
     }
     // The narrow limit comes first: an address that used it up takes nothing more from the shared one,
     // so a stranger's wrong guesses can not lock the owner out.
