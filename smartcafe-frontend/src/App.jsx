@@ -1,25 +1,22 @@
 import { useState } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Layout from "./layouts/Layout";
+import SiteLayout from "./layouts/SiteLayout";
 import MenuPage from "./pages/MenuPage";
 import OrderPage from "./pages/OrderPage";
+import BillPage from "./pages/BillPage";
 import BookingPage from "./pages/BookingPage";
-import DashboardPage from "./pages/DashboardPage";
-import QrCodesPage from "./pages/QrCodesPage";
 import NotFoundPage from "./pages/NotFoundPage";
-import AdminLoginPage from "./pages/AdminLoginPage";
-import AdminRoute from "./components/AdminRoute/AdminRoute";
+import ownerRoutes from "./routes/ownerRoutes";
+import { I18nProvider } from "./i18n";
+import { getCafeSlug, readStoredSession, storeSession } from "./utils/guestSession";
 
-const STORAGE_KEY = "smartcafe_session";
 const NAME_KEY = "smartcafe_name";
 
-function readStoredSession() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
+// The old /booking address goes to the current cafe's own page.
+function OldBookingRoute() {
+  const slug = getCafeSlug();
+  return slug ? <Navigate to={`/c/${slug}/booking`} replace /> : <BookingPage />;
 }
 
 function App() {
@@ -32,8 +29,14 @@ function App() {
   const [searchQuery, setSearchQuery] = useState("");
 
   function handleSaveSession(nextSession) {
+    storeSession(nextSession);
     setSession(nextSession);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextSession));
+  }
+
+  function handleClearSession() {
+    storeSession(null);
+    setSession(null);
+    setCartCount(0);
   }
 
   function handleSaveCustomerName(name) {
@@ -42,12 +45,11 @@ function App() {
     localStorage.setItem(NAME_KEY, trimmed);
   }
 
-  const tableNumber = session ? session.tableNumber : null;
-
   const menuPage = (
     <MenuPage
       session={session}
       onSaveSession={handleSaveSession}
+      onClearSession={handleClearSession}
       customerName={customerName}
       onSaveCustomerName={handleSaveCustomerName}
       onCartCountChange={setCartCount}
@@ -59,21 +61,23 @@ function App() {
   );
 
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route element={<Layout tableNumber={tableNumber} cartCount={cartCount} />}>
-          <Route path="/" element={menuPage} />
-          <Route path="/table/:qrToken" element={menuPage} />
-          <Route path="/order/:orderId" element={<OrderPage />} />
-          <Route path="/booking" element={<BookingPage />} />
-          <Route path="/admin" element={<Navigate to="/dashboard" replace />} />
-          <Route path="/admin/login" element={<AdminLoginPage />} />
-          <Route path="/dashboard" element={<AdminRoute><DashboardPage /></AdminRoute>} />
-          <Route path="/dashboard/qr" element={<AdminRoute><QrCodesPage /></AdminRoute>} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+    <I18nProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<Layout session={session} cartCount={cartCount} />}>
+            <Route path="/table/:qrToken" element={menuPage} />
+            <Route path="/menu" element={menuPage} />
+            <Route path="/c/:slug" element={menuPage} />
+            <Route path="/c/:slug/booking" element={<BookingPage />} />
+            <Route path="/booking" element={<OldBookingRoute />} />
+            <Route path="/order/:orderId" element={<OrderPage />} />
+            <Route path="/bill" element={<BillPage session={session} />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
+          <Route element={<SiteLayout />}>{ownerRoutes}</Route>
+        </Routes>
+      </BrowserRouter>
+    </I18nProvider>
   );
 }
 

@@ -1,30 +1,52 @@
 import axios from "axios";
 import { getToken, logout } from "./authService";
+import { getCafeSlug, isStaffPath, readStoredSession, slugFromPath } from "../utils/guestSession";
+
+export { assetUrl } from "../utils/assets";
+export { isStaffPath };
+
+// Fired when the backend says the cafe is not accepting orders (423).
+export const CAFE_CLOSED_EVENT = "smartcafe:cafe-closed";
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || "",
 });
 
-// Sends the admin token with every request when there is one.
+// Staff pages send only the staff token; guest pages send only the table session and the cafe.
 api.interceptors.request.use((config) => {
-  const token = getToken();
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+  if (isStaffPath()) {
+    const token = getToken();
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  }
+
+  const session = readStoredSession();
+  const urlSlug = slugFromPath();
+  // The backend trusts the session before the slug, so another cafe's menu must not get this session.
+  if (session && (!urlSlug || session.cafe?.slug === urlSlug)) {
+    config.headers["X-Session-Token"] = session.sessionToken;
+  }
+  const slug = getCafeSlug();
+  if (slug) {
+    config.headers["X-Cafe"] = slug;
   }
   return config;
 });
 
-// An expired or invalid admin token sends the admin back to the login page.
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     const status = error.response ? error.response.status : null;
-    const isLogin = (error.config && error.config.url || "").includes("/api/auth/login");
-    if (status === 401 && !isLogin && getToken()) {
+    if (status === 423) {
+      window.dispatchEvent(new Event(CAFE_CLOSED_EVENT));
+    }
+    const isLogin = (error.config?.url || "").includes("/api/auth/login");
+    // An expired or invalid staff token goes back to the login page.
+    if (status === 401 && !isLogin && isStaffPath()) {
       logout();
-      if (window.location.pathname !== "/admin/login") {
-        window.location.assign("/admin/login");
-      }
+      window.location.assign("/login");
     }
     return Promise.reject(error);
   }

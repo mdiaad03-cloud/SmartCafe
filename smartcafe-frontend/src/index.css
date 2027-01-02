@@ -23,3 +23,35 @@
   padding-left: 1.5rem;
   padding-right: 1.5rem;
 }
+html[lang="ar"] {
+  --font-display: "Cairo", sans-serif;
+  --font-body: "Cairo", sans-serif;
+}
+/* Letter spacing breaks joined Arabic letters. */
+html[lang="ar"],
+html[lang="ar"] * {
+  letter-spacing: 0 !important;
+}
+
+/* On a phone the language button sits at the end of the dashboard's own cafe header:
+   the cafe name takes the first line and leaves room, the actions wrap below it. */
+@media (max-width: 47.99rem) {
+  .dashboard-shell main > div > div:first-child > .container {
+    padding-top: 0.625rem;
+  }
+  .dashboard-shell main > div > div:first-child > .container > div:first-child {
+    flex-basis: 100%;
+    padding-inline-end: 3.75rem;
+  }
+}
+
+/* Appears after a delay without moving, so reduced motion needs no other rule. */
+.appear-late {
+  opacity: 0;
+  animation: appear-late 0s linear 300ms forwards;
+}
+@keyframes appear-late {
+  to {
+    opacity: 1;
+  }
+}

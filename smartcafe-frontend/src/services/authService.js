@@ -3,6 +3,13 @@ import api from "./api";
 const TOKEN_KEY = "smartcafe_token";
 const ROLE_KEY = "smartcafe_role";
 const EMAIL_KEY = "smartcafe_email";
+const NAME_KEY = "smartcafe_user_name";
+const CAFE_KEY = "smartcafe_staff_cafe";
+
+export const ADMIN_ROLES = ["ADMIN", "SUPER_ADMIN"];
+export const BOOKING_ROLES = ["ADMIN", "SUPER_ADMIN", "CASHIER"];
+export const STAFF_ROLES = ["ADMIN", "SUPER_ADMIN", "CASHIER", "BARISTA"];
+export const SUPER_ROLES = ["SUPER_ADMIN"];
 
 // Reads the "exp" claim of a JWT. Returns true when it already passed.
 function isTokenExpired(token) {
@@ -16,20 +23,35 @@ function isTokenExpired(token) {
   }
 }
 
-// Logs the admin in and keeps the token for the next requests.
+// Keeps what the server answered (AuthView). /me has no token, so the old one stays.
+export function saveAuth(view) {
+  if (view.token) localStorage.setItem(TOKEN_KEY, view.token);
+  localStorage.setItem(ROLE_KEY, view.role);
+  localStorage.setItem(EMAIL_KEY, view.email);
+  localStorage.setItem(NAME_KEY, view.name || "");
+  if (view.cafe) localStorage.setItem(CAFE_KEY, JSON.stringify(view.cafe));
+}
+
 export async function login(email, password) {
-  const response = await api.post("/api/auth/login", { email: email.trim(), password });
-  const { token, role } = response.data;
-  localStorage.setItem(TOKEN_KEY, token);
-  localStorage.setItem(ROLE_KEY, role);
-  localStorage.setItem(EMAIL_KEY, response.data.email);
-  return response.data;
+  const { data } = await api.post("/api/auth/login", { email: email.trim(), password });
+  saveAuth(data);
+  return data;
+}
+
+export async function fetchMe(signal) {
+  const { data } = await api.get("/api/auth/me", { signal });
+  saveAuth(data);
+  return data;
+}
+
+export async function changePassword(currentPassword, newPassword) {
+  const { data } = await api.post("/api/auth/change-password", { currentPassword, newPassword });
+  saveAuth(data);
+  return data;
 }
 
 export function logout() {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(ROLE_KEY);
-  localStorage.removeItem(EMAIL_KEY);
+  [TOKEN_KEY, ROLE_KEY, EMAIL_KEY, NAME_KEY, CAFE_KEY].forEach((key) => localStorage.removeItem(key));
 }
 
 export function getToken() {
@@ -40,7 +62,20 @@ export function getEmail() {
   return localStorage.getItem(EMAIL_KEY);
 }
 
-export function isAdmin() {
-  const token = getToken();
-  return Boolean(token) && !isTokenExpired(token) && localStorage.getItem(ROLE_KEY) === "ADMIN";
+export function getCafeStatus() {
+  try {
+    return JSON.parse(localStorage.getItem(CAFE_KEY));
+  } catch {
+    return null;
+  }
 }
+
+// The signed-in role, or null when there is no usable token. The server is the real guard.
+export function getRole() {
+  const token = getToken();
+  return token && !isTokenExpired(token) ? localStorage.getItem(ROLE_KEY) : null;
+}
+
+export const hasRole = (roles) => roles.includes(getRole());
+
+export const isAdmin = () => hasRole(ADMIN_ROLES);

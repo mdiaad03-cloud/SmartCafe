@@ -25,26 +25,30 @@ The Spring Boot backend (`../smartcafe`) must be running on port 8080 for live d
 | Route | Page | Purpose |
 | --- | --- | --- |
 | `/` , `/table/:qrToken` | `MenuPage` | Browse the menu, shared table cart |
-| `/order/:orderId` | `OrderPage` | Live order tracker, items, mock payment |
+| `/order/:orderId` | `OrderPage` | Live order tracker, items, payment request (staff confirm) |
 | `/booking` | `BookingPage` | Reserve a table, view / cancel bookings |
 | `/dashboard` | `DashboardPage` | Barista view: orders by status, table sessions |
 | `/dashboard/qr` | `QrCodesPage` | Print / download a QR code per table, add tables |
+| `/dashboard/menu` | `MenuAdminPage` | Menu & prices (admin): categories, items, photos, availability |
 | `*` | `NotFoundPage` | 404 |
 
 The **Scan QR** button in the navbar opens `QrScannerModal` (camera via `jsqr`, or paste the link).
+
+The app opens in Arabic (right to left); the language button in the navbar switches to English and the choice is remembered.
 
 ## Backend endpoints used
 
 | Endpoint | Exists in backend today? |
 | --- | --- |
-| `GET /api/orders`, `GET /api/orders/{id}/items`, `PUT /api/orders/{id}/status` | Yes |
-| `POST /api/tables/addTable`, `GET /api/tables/{qrToken}`, session start/end | Yes |
-| `GET /api/tables` (list all tables) | **No** |
+| `GET /api/orders` (admin), `GET /api/orders/{id}`, `GET /api/orders/{id}/items`, `PUT /api/orders/{id}/status` | Yes |
+| `POST /api/tables/addTable`, `GET /api/tables/{qrToken}`, `POST /api/session/start/{qrToken}`, session end | Yes |
+| `GET /api/tables` (no QR tokens), `GET /api/tables/qr-codes` (admin) | Yes |
 | `GET/POST /api/bookings`, `PUT /api/bookings/{id}/status` | **No** (model and repository exist, no controller) |
-| `POST /api/orders/{id}/pay?method=` | **No** |
+| `POST /api/orders/{id}/pay?method=` (requests payment), `PUT /api/orders/{id}/confirm-payment` (admin) | Yes |
 
-Until those exist, bookings and payments fall back to **demo mode** (saved in the browser's
-`localStorage`), and the QR / dashboard tables pages show an error message.
+Until those exist, bookings fall back to **demo mode** (saved in the browser's `localStorage`).
+
+Guest cart and order calls send the table's session token in the `X-Session-Token` header.
 
 ## Environment variables
 

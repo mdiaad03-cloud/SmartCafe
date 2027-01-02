@@ -1,10 +1,20 @@
 package com.smartcafe.smartcafe.service;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Function;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import com.smartcafe.smartcafe.dto.EndedSessionView;
+import com.smartcafe.smartcafe.dto.SessionView;
+import com.smartcafe.smartcafe.exception.BusinessException;
+import com.smartcafe.smartcafe.model.Cafe;
 import com.smartcafe.smartcafe.model.CafeTable;
+import com.smartcafe.smartcafe.model.ServiceRequest;
 import com.smartcafe.smartcafe.model.TableSession;
 import com.smartcafe.smartcafe.repository.CafeTableRepository;
+import com.smartcafe.smartcafe.repository.OrderRepository;
+import com.smartcafe.smartcafe.repository.ServiceRequestRepository;
 import com.smartcafe.smartcafe.repository.TableSessionRepository;
 import lombok.AllArgsConstructor;
 @Service 
@@ -12,32 +22,67 @@ import lombok.AllArgsConstructor;
 public class TableSessionServiceImp implements TableSessionService{
     private final TableSessionRepository tableSessionRepository;
     private final CafeTableRepository cafeTableRepository;
+    private final OrderRepository orderRepository;
+    private final ServiceRequestRepository serviceRequestRepository;
+    private final CafeService cafeService;
+    private final CafeClock cafeClock;
     @Override 
-    public TableSession startSession(Integer tableId){
-       CafeTable cafeTable= cafeTableRepository.findById(tableId).orElseThrow(()->new RuntimeException("table Not Found"));
-       TableSession tableSession=new TableSession();
-       TableSession old=tableSessionRepository.findByCafeTableIdAndStatus(tableId, "ACTIVE").orElse(null);
-       if(old!=null){
-        return old;
-       }
-        tableSession.setCafeTable(cafeTable);
-        tableSession.setCreatedAt(LocalDateTime.now(ZoneOffset.UTC));
-        tableSession.setStatus("ACTIVE");
+    @Transactional
+    public SessionView startSession(String qrToken){
+       CafeTable cafeTable= cafeTableRepository.findLockedByQrToken(qrToken).orElseThrow(()->BusinessException.notFound("Table not found"));
+       Cafe cafe=cafeService.checkAcceptingOrders();
+       TableSession session=tableSessionRepository.findByCafeTableIdAndStatusOrderByIdDesc(cafeTable.getId(), "ACTIVE").stream().findFirst().orElse(null);
+       if(session==null){
+        session=new TableSession();
+        session.setCafeTable(cafeTable);
+        session.setCreatedAt(cafeClock.nowUtc());
+        session.setStatus("ACTIVE");
+        session.setAccessToken(UUID.randomUUID().toString());
+        session=tableSessionRepository.save(session);
         cafeTable.setStatus("OCCUPIED");
         cafeTableRepository.save(cafeTable);
-         return tableSessionRepository.save(tableSession);
+       }else if(session.getAccessToken()==null){
+        session.setAccessToken(UUID.randomUUID().toString());
+        session=tableSessionRepository.save(session);
+       }
+       return new SessionView(session.getId(), session.getAccessToken(), cafeTable.getId(), cafeTable.getNumber(), cafeService.toInfo(cafe));
     }
     @Override 
-    public  TableSession getActiveSession(Integer tableId){
-        return tableSessionRepository.findByCafeTableIdAndStatus(tableId, "ACTIVE").orElseThrow(()->new RuntimeException("session not found"));
-    }
-    @Override 
-    public  TableSession endSession(Integer tableId){
-        TableSession endSession= tableSessionRepository.findByCafeTableIdAndStatus(tableId, "ACTIVE").orElseThrow(()->new RuntimeException("session not found"));
-        endSession.setStatus("ENDED");
-        CafeTable cafeTable=endSession.getCafeTable();
+    @Transactional
+    public EndedSessionView endSession(Integer tableId,boolean force){
+        CafeTable cafeTable=cafeTableRepository.findLockedById(tableId).orElseThrow(()->BusinessException.notFound("Table not found"));
+        List<TableSession> sessions=tableSessionRepository.findLockedActive(tableId);
+        if(sessions.isEmpty()){
+            throw BusinessException.notFound("session not found");
+        }
+        List<Integer> ids=sessions.stream().map(TableSession::getId).toList();
+        if(!force&&orderRepository.existsUnpaid(ids)){
+            throw new BusinessException("table has unpaid orders");
+        }
+        sessions.forEach(session->session.setStatus("ENDED"));
+        tableSessionRepository.saveAll(sessions);
+        List<ServiceRequest> open=serviceRequestRepository.findByTableSessionIdInAndStatus(ids, "OPEN");
+        open.forEach(request->request.setStatus("DONE"));
+        serviceRequestRepository.saveAll(open);
         cafeTable.setStatus("AVAILABLE");
         cafeTableRepository.save(cafeTable);
-        return tableSessionRepository.save(endSession);
+        return new EndedSessionView(ids.get(ids.size()-1), cafeTable.getId(), cafeTable.getNumber(), "ENDED");
+    }
+    @Override 
+    public TableSession getSession(String token){
+        return find(token, tableSessionRepository::findByAccessToken);
+    }
+    @Override 
+    public TableSession lockActiveSession(String token){
+        TableSession session=find(token, tableSessionRepository::findLockedByAccessToken);
+        cafeService.checkAcceptingOrders();
+        if(!"ACTIVE".equals(session.getStatus())){
+            throw new BusinessException("session is not active");
+        }
+        return session;
+    }
+    private TableSession find(String token,Function<String,Optional<TableSession>> query){
+        Optional<TableSession> session=token==null||token.isBlank()?Optional.empty():query.apply(token);
+        return session.orElseThrow(()->BusinessException.forbidden("This table session is not yours"));
     }
 }

@@ -1,38 +1,93 @@
 package com.smartcafe.smartcafe.config;
+import java.util.Map;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
+import com.smartcafe.smartcafe.model.Cafe;
 import com.smartcafe.smartcafe.model.CafeTable;
 import com.smartcafe.smartcafe.model.Category;
 import com.smartcafe.smartcafe.model.MenuItem;
 import com.smartcafe.smartcafe.repository.CafeTableRepository;
 import com.smartcafe.smartcafe.repository.CategoryRepository;
 import com.smartcafe.smartcafe.repository.MenuItemRepository;
+import com.smartcafe.smartcafe.tenant.TenantContext;
 import lombok.AllArgsConstructor;
 @Component
 @Profile("prod")
 @AllArgsConstructor
+@Order(2)
 public class ProdDataSeeder implements CommandLineRunner {
+    private static final Map<String,String> CATEGORY_NAMES_AR = Map.ofEntries(
+        Map.entry("Drinks", "مشروبات"),
+        Map.entry("Espresso & Coffee", "إسبريسو وقهوة"),
+        Map.entry("Iced Coffee", "قهوة مثلجة"),
+        Map.entry("Frappuccino", "فرابتشينو"),
+        Map.entry("Matcha & Tea", "ماتشا وشاي"),
+        Map.entry("Refreshers", "مشروبات منعشة"),
+        Map.entry("Bakery", "مخبوزات"));
+    private static final Map<String,String> ITEM_NAMES_AR = Map.ofEntries(
+        Map.entry("Latte", "لاتيه"),
+        Map.entry("Iced Spanish Latte", "آيس سبانيش لاتيه"),
+        Map.entry("Iced Caramel Macchiato", "آيس كراميل ماكياتو"),
+        Map.entry("Iced White Chocolate Mocha", "آيس وايت شوكليت موكا"),
+        Map.entry("Iced Americano", "آيس أمريكانو"),
+        Map.entry("Cold Brew", "كولد برو"),
+        Map.entry("V60 Ethiopian Guji", "V60 إثيوبي جوجي"),
+        Map.entry("Cappuccino", "كابتشينو"),
+        Map.entry("Flat White", "فلات وايت"),
+        Map.entry("Double Espresso", "دبل إسبريسو"),
+        Map.entry("Caramel Frappuccino", "كراميل فرابتشينو"),
+        Map.entry("Java Chip Frappuccino", "جافا تشيب فرابتشينو"),
+        Map.entry("Mocha Frappuccino", "موكا فرابتشينو"),
+        Map.entry("Iced Matcha Latte", "آيس ماتشا لاتيه"),
+        Map.entry("Chai Tea Latte", "شاي لاتيه بالتوابل"),
+        Map.entry("Karkadeh Berry Cooler", "كركديه بالتوت"),
+        Map.entry("Strawberry Acai Refresher", "فراولة وأساي"),
+        Map.entry("Mango Dragonfruit Refresher", "مانجو ودراجون فروت"),
+        Map.entry("Fresh Mango Cooler", "مانجو فريش"),
+        Map.entry("Butter Croissant", "كرواسون زبدة"),
+        Map.entry("Chocolate Muffin", "مافن شوكولاتة"));
     private final CategoryRepository categoryRepository;
     private final MenuItemRepository menuItemRepository;
     private final CafeTableRepository cafeTableRepository;
     @Override
     public void run(String... args) {
+        TenantContext.run(Cafe.FIRST_ID, this::seedFirstCafe);
+    }
+    private void seedFirstCafe() {
         if (categoryRepository.count() == 0 && menuItemRepository.count() == 0) {
             seedMenu();
         }
         if (cafeTableRepository.count() == 0) {
             seedTables();
         }
+        backfillArabicNames();
+    }
+    private void backfillArabicNames() {
+        for (Category category : categoryRepository.findByNameArIsNull()) {
+            if (category.getName() != null && CATEGORY_NAMES_AR.containsKey(category.getName())) {
+                category.setNameAr(CATEGORY_NAMES_AR.get(category.getName()));
+                categoryRepository.save(category);
+            }
+        }
+        for (MenuItem item : menuItemRepository.findByNameArIsNull()) {
+            if (item.getName() != null && ITEM_NAMES_AR.containsKey(item.getName())) {
+                item.setNameAr(ITEM_NAMES_AR.get(item.getName()));
+                menuItemRepository.save(item);
+            }
+        }
     }
     private Category addCategory(String name) {
         Category category = new Category();
         category.setName(name);
+        category.setNameAr(CATEGORY_NAMES_AR.get(name));
         return categoryRepository.save(category);
     }
     private void addItem(String name, double price, String image, Category category) {
         MenuItem item = new MenuItem();
         item.setName(name);
+        item.setNameAr(ITEM_NAMES_AR.get(name));
         item.setPrice(price);
         item.setImage(image);
         item.setAvailable(true);

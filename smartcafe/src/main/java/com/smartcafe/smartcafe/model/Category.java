@@ -1,4 +1,7 @@
 package com.smartcafe.smartcafe.model;
+import org.hibernate.annotations.Nationalized;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.smartcafe.smartcafe.tenant.CafeOwned;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -12,9 +15,14 @@ import lombok.Setter;
 @NoArgsConstructor 
 @AllArgsConstructor 
 @Entity 
-public class Category {
+public class Category extends CafeOwned {
     @Id 
     @GeneratedValue (strategy = GenerationType.IDENTITY)
     private Integer id;
+    @Nationalized
     private String name;
+    @Nationalized
+    private String nameAr;
+    @JsonIgnore
+    private Boolean archived;
 }

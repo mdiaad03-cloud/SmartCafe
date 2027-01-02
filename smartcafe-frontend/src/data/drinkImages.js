@@ -1,20 +1,20 @@
-import icedSpanishLatte from "../assets/drinks/iced-spanish-latte.jpg";
-import v60EthiopianGuji from "../assets/drinks/v60-ethiopian-guji.jpg";
-import karkadehBerryCooler from "../assets/drinks/karkadeh-berry-cooler.jpg";
-import icedMatchaLatte from "../assets/drinks/iced-matcha-latte.jpg";
-import freshMangoCooler from "../assets/drinks/fresh-mango-cooler.jpg";
-import icedAmericano from "../assets/drinks/iced-americano.jpg";
-import caramelMacchiato from "../assets/drinks/caramel-macchiato.jpg";
-import coldBrew from "../assets/drinks/cold-brew.jpg";
-import cappuccino from "../assets/drinks/cappuccino.jpg";
-import doubleEspresso from "../assets/drinks/double-espresso.jpg";
-import caramelFrappuccino from "../assets/drinks/caramel-frappuccino.jpg";
-import mochaFrappuccino from "../assets/drinks/mocha-frappuccino.jpg";
-import chaiTeaLatte from "../assets/drinks/chai-tea-latte.jpg";
-import strawberryRefresher from "../assets/drinks/strawberry-refresher.jpg";
-import butterCroissant from "../assets/drinks/butter-croissant.jpg";
-import chocolateMuffin from "../assets/drinks/chocolate-muffin.jpg";
-import defaultDrink from "../assets/drinks/default-drink.jpg";
+import icedSpanishLatte from "../assets/drinks/iced-spanish-latte.webp";
+import v60EthiopianGuji from "../assets/drinks/v60-ethiopian-guji.webp";
+import karkadehBerryCooler from "../assets/drinks/karkadeh-berry-cooler.webp";
+import icedMatchaLatte from "../assets/drinks/iced-matcha-latte.webp";
+import freshMangoCooler from "../assets/drinks/fresh-mango-cooler.webp";
+import icedAmericano from "../assets/drinks/iced-americano.webp";
+import caramelMacchiato from "../assets/drinks/caramel-macchiato.webp";
+import coldBrew from "../assets/drinks/cold-brew.webp";
+import cappuccino from "../assets/drinks/cappuccino.webp";
+import doubleEspresso from "../assets/drinks/double-espresso.webp";
+import caramelFrappuccino from "../assets/drinks/caramel-frappuccino.webp";
+import mochaFrappuccino from "../assets/drinks/mocha-frappuccino.webp";
+import chaiTeaLatte from "../assets/drinks/chai-tea-latte.webp";
+import strawberryRefresher from "../assets/drinks/strawberry-refresher.webp";
+import butterCroissant from "../assets/drinks/butter-croissant.webp";
+import chocolateMuffin from "../assets/drinks/chocolate-muffin.webp";
+import { assetUrl } from "../utils/assets";
 const drinkImages = {
   "iced spanish latte": icedSpanishLatte,
   "iced caramel macchiato": caramelMacchiato,
@@ -41,12 +41,15 @@ const drinkImages = {
 };
 export function getDrinkImage(name) {
   if (!name) {
-    return defaultDrink;
+    return null;
   }
   const key = name.trim().toLowerCase();
-  return drinkImages[key] || defaultDrink;
+  return drinkImages[key] || null;
 }
 export function resolveDrinkImage(item) {
+  if (item && item.image && item.image.startsWith("/api/")) {
+    return assetUrl(item.image);
+  }
   if (item && item.image && (item.image.startsWith("http") || item.image.startsWith("/"))) {
     return item.image;
   }

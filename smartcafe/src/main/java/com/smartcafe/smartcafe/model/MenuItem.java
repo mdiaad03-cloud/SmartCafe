@@ -1,4 +1,10 @@
 package com.smartcafe.smartcafe.model;
+import java.util.List;
+import org.hibernate.annotations.Nationalized;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.smartcafe.smartcafe.tenant.CafeOwned;
+import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -14,14 +20,23 @@ import lombok.Setter;
 @Getter 
 @NoArgsConstructor 
 @AllArgsConstructor 
-public class MenuItem {
+public class MenuItem extends CafeOwned {
     @Id 
     @GeneratedValue (strategy = GenerationType.IDENTITY)
     private Integer id;
+    @Nationalized
     private String name;
+    @Nationalized
+    private String nameAr;
+    @JsonIgnore
+    private Boolean archived;
     private double price;
     private String image;
     private boolean available ;
+    @Nationalized
+    @Column(name="options_json",length=60000)
+    @Convert(converter=OptionGroupsConverter.class)
+    private List<OptionGroup> options=List.of();
     @ManyToOne ()
     @JoinColumn (name="category_id")
     private Category category;

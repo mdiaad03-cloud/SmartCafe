@@ -1,16 +1,19 @@
+import { useI18n } from "../../i18n";
 const STEPS = [
-  { key: "PENDING", label: "Order received", hint: "Sent to the bar" },
-  { key: "PREPARING", label: "Being prepared", hint: "Your barista is on it" },
-  { key: "READY", label: "Ready", hint: "Pick it up at the bar" },
+  { key: "PENDING", label: "tracker.received", hint: "tracker.receivedHint" },
+  { key: "PREPARING", label: "tracker.preparing", hint: "tracker.preparingHint" },
+  { key: "READY", label: "tracker.ready", hint: "tracker.readyHint" },
 ];
 
 function OrderTracker({ status = "PENDING" }) {
+  const { t } = useI18n();
   const found = STEPS.findIndex((step) => step.key === status);
-  const current = found === -1 ? 0 : found;
+  const delivered = status === "DELIVERED";
+  const current = delivered ? STEPS.length - 1 : found === -1 ? 0 : found;
 
   return (
     <div>
-      <ol aria-label="Order progress" className="flex items-start justify-between gap-2">
+      <ol aria-label={t("tracker.progress")} className="flex items-start justify-between gap-2">
         {STEPS.map((step, index) => {
           const state = index < current ? "done" : index === current ? "current" : "upcoming";
           const circle =
@@ -30,15 +33,15 @@ function OrderTracker({ status = "PENDING" }) {
               <span className={`w-9 h-9 rounded-full border-2 flex items-center justify-center text-sm font-bold ${circle}`}>
                 {state === "done" ? "✓" : index + 1}
               </span>
-              <span className={`text-xs font-semibold ${state === "upcoming" ? "text-muted" : "text-ink"}`}>{step.label}</span>
+              <span className={`text-xs font-semibold ${state === "upcoming" ? "text-muted" : "text-ink"}`}>{t(step.label)}</span>
             </li>
           );
         })}
       </ol>
 
       <p role="status" className="mt-4 text-center text-sm text-muted">
-        {STEPS[current].hint}
-        {status === "READY" ? " — enjoy!" : ""}
+        {t(delivered ? "tracker.delivered" : STEPS[current].hint)}
+        {status === "READY" || delivered ? t("tracker.enjoy") : ""}
       </p>
     </div>
   );

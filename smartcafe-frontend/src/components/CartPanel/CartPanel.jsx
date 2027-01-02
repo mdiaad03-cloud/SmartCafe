@@ -1,30 +1,35 @@
 import { Link } from "react-router-dom";
 import Button from "../ui/Button";
 import CartRow from "../CartRow/CartRow";
-import { calculateCartTotals } from "../../utils/pricing";
+import { calculateCartTotals, linePrice, roundMoney } from "../../utils/pricing";
+import { useCafe } from "../../context/cafe";
+import { useI18n } from "../../i18n";
 const AVATAR_COLORS = [
   "bg-coral text-white",
   "bg-indigo-500 text-white",
   "bg-emerald-600 text-white",
   "bg-amber-500 text-white",
 ];
-function CartPanel({ tableNumber, cartItems = [], onSendOrder, onRemoveItem, sending = false }) {
+function CartPanel({ tableNumber, cartItems = [], onSendOrder, onRemoveItem, onUpdateQuantity, sending = false }) {
+  const { t } = useI18n();
+  const { cafe, closed } = useCafe();
+  const serviceRate = cafe?.serviceRate || 0;
   const grouped = {};
   for (const item of cartItems) {
-    const person = item.addedBy || "Guest";
+    const person = item.addedBy || t("cart.guest");
     if (!grouped[person]) {
       grouped[person] = [];
     }
     grouped[person].push(item);
   }
   const people = Object.keys(grouped);
-  const { service, total } = calculateCartTotals(cartItems);
+  const { service, total } = calculateCartTotals(cartItems, serviceRate);
   return (
     <aside className="rounded-[28px] bg-white border border-line p-5 shadow-sm">
       <div className="flex items-center justify-between gap-2 mb-1">
         <div className="flex items-center gap-2">
           <h3 className="font-display text-lg font-extrabold text-ink">
-            {tableNumber ? `Table ${tableNumber} cart` : "Table cart"}
+            {tableNumber ? t("cart.titleTable", { n: tableNumber }) : t("cart.title")}
           </h3>
           <span className="w-2 h-2 rounded-full bg-live" />
         </div>
@@ -37,22 +42,23 @@ function CartPanel({ tableNumber, cartItems = [], onSendOrder, onRemoveItem, sen
         </div>
       </div>
       <p className="text-xs text-muted mb-4">
-        {people.length > 0 ? `${people.length} people adding from their phones · updates live` : "Nothing yet. Tap + on a drink."}
+        {people.length > 0 ? t("cart.people", { n: people.length }) : t("cart.empty")}
       </p>
+      {cartItems.length === 0 && tableNumber ? (
+        <Link to="/bill" className="flex items-center justify-center min-h-[44px] text-xs font-semibold text-ink underline">
+          {t("cart.toBill")}
+        </Link>
+      ) : null}
       {cartItems.length === 0 ? (
         <div className="py-6 text-center text-sm text-muted border-t border-dashed border-line space-y-3">
-          <p>Nothing yet. Tap + on a drink.</p>
-          {!tableNumber && (
-            <Link to="/dashboard/qr" className="inline-flex items-center min-h-[44px] text-xs font-semibold text-coral underline">
-              Pick a table QR code →
-            </Link>
-          )}
+          <p>{t("cart.empty")}</p>
+          {!tableNumber && <p className="text-xs">{t("menu.readOnly")}</p>}
         </div>
       ) : (
         <div className="space-y-3">
           {people.map((person, idx) => {
             const items = grouped[person];
-            const personTotal = items.reduce((sum, item) => sum + item.quantity * item.menuItem.price, 0);
+            const personTotal = roundMoney(items.reduce((sum, item) => sum + item.quantity * linePrice(item), 0));
             return (
               <div key={person} className="pt-2.5 border-t border-dashed border-line">
                 <div className="flex items-center justify-between mb-2">
@@ -60,31 +66,36 @@ function CartPanel({ tableNumber, cartItems = [], onSendOrder, onRemoveItem, sen
                     <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${AVATAR_COLORS[idx % AVATAR_COLORS.length]}`}>
                       {person.charAt(0).toUpperCase()}
                     </span>
-                    <span className="text-xs font-bold text-ink">{person}</span>
+                    <span dir="auto" className="text-xs font-bold text-ink">{person}</span>
                   </div>
-                  <span className="text-xs font-semibold text-muted">{personTotal} EGP</span>
+                  <span className="text-xs font-semibold text-muted">{personTotal} {t("common.egp")}</span>
                 </div>
                 <div className="space-y-2">
                   {items.map((item) => (
-                    <CartRow key={item.id} item={item} onRemoveItem={onRemoveItem} />
+                    <CartRow key={item.id} item={item} onRemoveItem={onRemoveItem} onUpdateQuantity={onUpdateQuantity} />
                   ))}
                 </div>
               </div>
             );
           })}
           <div className="pt-2.5 border-t border-line space-y-1">
-            <div className="flex items-center justify-between text-xs text-muted">
-              <span>Service 12%</span>
-              <span>{service} EGP</span>
-            </div>
+            {serviceRate > 0 && (
+              <div className="flex items-center justify-between text-xs text-muted">
+                <span>{t("cart.service", { n: roundMoney(serviceRate * 100) })}</span>
+                <span>{service} {t("common.egp")}</span>
+              </div>
+            )}
             <div className="flex items-center justify-between font-display text-base font-extrabold text-ink">
-              <span>Total</span>
-              <span>{total} EGP</span>
+              <span>{t("cart.total")}</span>
+              <span>{total} {t("common.egp")}</span>
             </div>
           </div>
-          <Button variant="primary" onClick={onSendOrder} disabled={sending} className="w-full min-h-[44px] mt-1 disabled:opacity-60">
-            {sending ? "Sending..." : "Send order to the bar →"}
+          <Button variant="primary" onClick={onSendOrder} disabled={sending || closed} className="w-full min-h-[44px] mt-1 disabled:opacity-60">
+            {sending ? t("cart.sending") : t("cart.send")}
           </Button>
+          <Link to="/bill" className="flex items-center justify-center min-h-[44px] text-xs font-semibold text-ink underline">
+            {t("cart.toBill")}
+          </Link>
         </div>
       )}
     </aside>

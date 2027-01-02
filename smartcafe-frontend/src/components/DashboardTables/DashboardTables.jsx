@@ -1,40 +1,64 @@
-function DashboardTables({ tables = [], orders = [], onEndSession, busyTableId = null }) {
+import { useI18n } from "../../i18n";
+import { secondaryButton } from "../MenuAdmin/fields";
+
+const OPEN = ["PENDING", "PREPARING", "READY"];
+
+function DashboardTables({ tables = [], orders = [], onEndSession, onEdit, onDelete, busyTableId = null }) {
+  const { t } = useI18n();
+
   if (tables.length === 0) {
-    return <p className="text-sm text-muted">No tables to show.</p>;
+    return <p className="text-sm text-muted">{t("own.tables.empty")}</p>;
   }
 
   return (
-    <ul className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+    <ul className="grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
       {[...tables]
         .sort((a, b) => a.number - b.number)
         .map((table) => {
           const occupied = table.status === "OCCUPIED";
-          const openOrders = orders.filter(
-            (o) => o.status !== "READY" && o.tableSession && o.tableSession.cafeTable && o.tableSession.cafeTable.id === table.id
-          ).length;
+          const open = orders.filter((o) => o.tableId === table.id && OPEN.includes(o.status)).length;
 
           return (
-            <li key={table.id} className={`rounded-2xl border border-line p-4 ${occupied ? "bg-peach" : "bg-white"}`}>
-              <p className="font-display font-extrabold text-ink">Table {table.number}</p>
-              <p className="text-xs text-muted">{table.seats} seats</p>
-
-              <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
-                <span className={`w-2 h-2 rounded-full ${occupied ? "bg-coral" : "bg-live"}`} />
-                {occupied ? "Occupied" : "Available"}
+            <li key={table.id} className={`flex flex-col rounded-2xl border border-line p-4 ${occupied ? "bg-peach" : "bg-white"}`}>
+              <p className="font-display text-lg font-extrabold text-ink">{t("own.orders.table", { n: table.number })}</p>
+              <p className="text-xs text-muted">{t("own.tables.seats", { n: table.seats })}</p>
+              <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
+                <span aria-hidden="true" className={`w-2.5 h-2.5 rounded-full ${occupied ? "bg-coral" : "bg-live"}`} />
+                {t(occupied ? "own.tables.occupied" : "own.tables.available")}
               </p>
+              {occupied && <p className="text-xs text-muted mt-1">{t("own.tables.openCount", { n: open })}</p>}
 
-              {occupied && <p className="text-[11px] text-muted mt-1">{openOrders} open {openOrders === 1 ? "order" : "orders"}</p>}
-
-              {occupied && onEndSession && (
-                <button
-                  type="button"
-                  onClick={() => onEndSession(table.id)}
-                  disabled={busyTableId === table.id}
-                  className="mt-3 min-h-[44px] w-full rounded-full bg-ink text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
-                >
-                  End session
-                </button>
-              )}
+              <div className="mt-auto pt-3 grid gap-2">
+                {occupied && onEndSession && (
+                  <button
+                    type="button"
+                    onClick={() => onEndSession(table)}
+                    disabled={busyTableId === table.id}
+                    className="min-h-[44px] w-full rounded-full bg-ink text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+                  >
+                    {t("own.tables.end")}
+                  </button>
+                )}
+                {(onEdit || onDelete) && (
+                  <div className="flex gap-2">
+                    {onEdit && (
+                      <button type="button" onClick={() => onEdit(table)} aria-label={t("own.tables.editName", { n: table.number })} className={`${secondaryButton} flex-1`}>
+                        {t("own.edit")}
+                      </button>
+                    )}
+                    {onDelete && (
+                      <button
+                        type="button"
+                        onClick={() => onDelete(table)}
+                        aria-label={t("own.tables.deleteName", { n: table.number })}
+                        className={`${secondaryButton} flex-1 !text-coral`}
+                      >
+                        {t("own.delete")}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             </li>
           );
         })}

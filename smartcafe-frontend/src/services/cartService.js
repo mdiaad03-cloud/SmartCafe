@@ -1,16 +1,21 @@
 import api from "./api";
-export async function getCart(sessionId) {
-  const response = await api.get(`/api/cart/${sessionId}`);
+
+// The backend finds the cart from the X-Session-Token header.
+export async function getCart() {
+  const response = await api.get("/api/cart");
   return response.data;
 }
-export async function addToCart(sessionId, menuItemId, quantity, note, addedBy) {
-  const params = { quantity, addedBy };
-  if (note) {
-    params.note = note;
-  }
-  const response = await api.post(`/api/cart/add/${sessionId}/${menuItemId}`, null, { params });
+
+export async function addToCart({ menuItemId, quantity = 1, note = "", addedBy, choiceIds = [] }) {
+  const response = await api.post("/api/cart/items", { menuItemId, quantity, note, addedBy, choiceIds });
   return response.data;
 }
+
+export async function updateCartItem(itemId, quantity) {
+  const response = await api.put(`/api/cart/items/${itemId}`, null, { params: { quantity } });
+  return response.data;
+}
+
 export async function removeFromCart(itemId) {
-  await api.delete(`/api/cart/remove/${itemId}`);
+  await api.delete(`/api/cart/items/${itemId}`);
 }

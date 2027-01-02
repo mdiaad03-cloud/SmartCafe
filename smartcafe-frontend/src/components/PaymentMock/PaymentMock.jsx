@@ -1,108 +1,110 @@
 import { useState } from "react";
 import Button from "../ui/Button";
 import { payOrder } from "../../services/orderService";
-import { isBackendUnavailable } from "../../utils/backend";
+import { useI18n } from "../../i18n";
+import { useCafe } from "../../context/cafe";
 
-const PAID_KEY = "smartcafe_paid_orders";
+const METHODS = ["CASH", "CARD", "WALLET"];
 
-const METHODS = [
-  { id: "CASH", label: "Cash at the bar" },
-  { id: "CARD", label: "Card" },
-  { id: "WALLET", label: "Mobile wallet" },
-];
-
-function readPaid() {
-  try {
-    const raw = localStorage.getItem(PAID_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
-}
-
-function savePaid(orderId, method) {
-  try {
-    localStorage.setItem(PAID_KEY, JSON.stringify({ ...readPaid(), [orderId]: { method } }));
-  } catch {
-    // Not being able to remember the payment is fine for a demo.
-  }
-}
-
-// A demo-only payment box. No real money moves anywhere.
-function PaymentMock({ orderId, amount, onPaid }) {
+// No money moves here: the guest asks to pay and the staff confirm it.
+function PaymentMock({ orderId, amount, paymentStatus, paymentMethod, instapayHandle, onRequested }) {
+  const { t, label, errorText } = useI18n();
   const [method, setMethod] = useState("CASH");
-  const [paidWith, setPaidWith] = useState(() => (readPaid()[orderId] ? readPaid()[orderId].method : null));
   const [paying, setPaying] = useState(false);
-  const [error, setError] = useState("");
+  const [failed, setFailed] = useState(null);
+  const [copied, setCopied] = useState(false);
+  const { closed } = useCafe();
+  const methods = instapayHandle ? [...METHODS, "INSTAPAY"] : METHODS;
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(instapayHandle);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
 
   async function handlePay() {
     setPaying(true);
-    setError("");
+    setFailed(null);
 
     try {
-      try {
-        await payOrder(orderId, method);
-      } catch (err) {
-        // No pay endpoint on the backend yet: keep the demo going locally.
-        if (!isBackendUnavailable(err)) {
-          throw err;
-        }
-      }
+      const updated = await payOrder(orderId, method);
 
-      savePaid(orderId, method);
-      setPaidWith(method);
-
-      if (onPaid) {
-        onPaid(method);
+      if (onRequested) {
+        onRequested(updated);
       }
-    } catch {
-      setError("Payment failed. Please try again.");
+    } catch (err) {
+      setFailed({ raw: err?.response?.data?.error });
     } finally {
       setPaying(false);
     }
   }
 
-  if (paidWith) {
-    const label = METHODS.find((m) => m.id === paidWith)?.label || paidWith;
-
+  if (paymentStatus === "PAID") {
     return (
       <div role="status" className="rounded-2xl bg-mint p-4 text-center">
-        <p className="font-display font-extrabold text-ink">Paid ✓</p>
-        <p className="text-xs text-muted mt-1">{label} · demo payment, no real money was charged</p>
+        <p className="font-display font-extrabold text-ink">{t("pay.paid")}</p>
+        <p className="text-xs text-muted mt-1">{t("pay.confirmed")}</p>
+      </div>
+    );
+  }
+
+  if (paymentStatus === "REQUESTED") {
+    return (
+      <div role="status" className="rounded-2xl bg-sand p-4 text-center">
+        <p className="font-display font-extrabold text-ink">{t("pay.waiting")}</p>
+        <p className="text-xs text-muted mt-1">
+          {paymentMethod ? `${label("method", paymentMethod)} · ` : ""}
+          {amount} {t("common.egp")}
+        </p>
       </div>
     );
   }
 
   return (
     <fieldset className="rounded-2xl border border-line p-4">
-      <legend className="px-2 font-display text-sm font-bold text-ink">Pay for this order</legend>
+      <legend className="px-2 font-display text-sm font-bold text-ink">{t("pay.legend")}</legend>
 
       <div className="space-y-2 mb-4">
-        {METHODS.map((m) => (
-          <label key={m.id} className="flex items-center gap-3 min-h-[44px] cursor-pointer text-sm text-ink">
+        {methods.map((id) => (
+          <label key={id} className="flex items-center gap-3 min-h-[44px] cursor-pointer text-sm text-ink">
             <input
               type="radio"
               name={`payment-${orderId}`}
-              value={m.id}
-              checked={method === m.id}
-              onChange={() => setMethod(m.id)}
+              value={id}
+              checked={method === id}
+              onChange={() => setMethod(id)}
               className="w-4 h-4 accent-coral"
             />
-            {m.label}
+            {t(`method.${id}`)}
           </label>
         ))}
       </div>
 
-      {error && (
+      {method === "INSTAPAY" && instapayHandle && (
+        <div className="rounded-xl bg-sand p-3 mb-3 text-sm text-ink">
+          <p className="text-xs">{t("pay.instapayTo")}</p>
+          <div className="flex items-center justify-between gap-2">
+            <bdi dir="ltr" className="font-bold break-all">{instapayHandle}</bdi>
+            <button type="button" onClick={handleCopy} className="min-h-[44px] min-w-[44px] shrink-0 rounded-full border border-line bg-white px-3 text-xs font-semibold cursor-pointer">
+              {t(copied ? "pay.copied" : "pay.copy")}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {failed && (
         <p role="alert" className="text-xs text-coral mb-2">
-          {error}
+          {errorText(failed.raw, "pay.failed")}
         </p>
       )}
 
-      <Button onClick={handlePay} disabled={paying} className="w-full min-h-[44px] disabled:opacity-60">
-        {paying ? "Processing..." : `Pay ${amount} EGP`}
+      <Button onClick={handlePay} disabled={paying || closed} className="w-full min-h-[44px] disabled:opacity-60">
+        {paying ? t("pay.processing") : t(method === "INSTAPAY" ? "pay.instapayButton" : "pay.button", { amount })}
       </Button>
-      <p className="text-[11px] text-muted text-center mt-2">Demo payment only</p>
+      <p className="text-[11px] text-muted text-center mt-2">{t(method === "INSTAPAY" ? "pay.instapayHint" : "pay.hint")}</p>
     </fieldset>
   );
 }

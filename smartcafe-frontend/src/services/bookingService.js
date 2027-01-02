@@ -1,13 +1,13 @@
 import api from "./api";
-import { isAdmin } from "./authService";
-import { isBackendUnavailable } from "../utils/backend";
+import { getCafeSlug, isStaffPath } from "../utils/guestSession";
 
 const STORAGE_KEY = "smartcafe_bookings";
 
 function readLocal() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
+    // "local-" entries came from the old browser-only fallback and never reached a cafe.
+    return (raw ? JSON.parse(raw) : []).filter((b) => !String(b.id).startsWith("local-"));
   } catch {
     return [];
   }
@@ -42,7 +42,7 @@ export function addMinutes(time, minutes) {
   return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
 }
 
-// Returns an object of field -> message. Empty object means the form is valid.
+// Returns an object of field -> i18n key. Empty object means the form is valid.
 export function validateBooking(values, now = new Date()) {
   const errors = {};
   const name = (values.customerName || "").trim();
@@ -50,58 +50,51 @@ export function validateBooking(values, now = new Date()) {
   const partySize = Number(values.partySize);
 
   if (name.length < 2) {
-    errors.customerName = "Please enter your name.";
+    errors.customerName = "booking.err.name";
   }
 
   if (!/^\d{10,15}$/.test(digits)) {
-    errors.phone = "Enter a valid phone number (10-15 digits).";
+    errors.phone = "booking.err.phone";
   }
 
   const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 
   if (!values.bookingDate) {
-    errors.bookingDate = "Pick a date.";
+    errors.bookingDate = "booking.err.date";
   } else if (values.bookingDate < today) {
-    errors.bookingDate = "The date can't be in the past.";
+    errors.bookingDate = "booking.err.pastDate";
   }
 
   if (!values.startTime) {
-    errors.startTime = "Pick a start time.";
+    errors.startTime = "booking.err.start";
   } else if (values.bookingDate === today && values.startTime < `${pad(now.getHours())}:${pad(now.getMinutes())}`) {
-    errors.startTime = "That time has already passed.";
+    errors.startTime = "booking.err.pastTime";
   }
 
   if (!values.endTime) {
-    errors.endTime = "The booking must end before midnight.";
+    errors.endTime = "booking.err.midnight";
   } else if (values.startTime && values.endTime <= values.startTime) {
-    errors.endTime = "End time must be after the start time.";
+    errors.endTime = "booking.err.endAfter";
   }
 
   if (!Number.isInteger(partySize) || partySize < 1 || partySize > 20) {
-    errors.partySize = "Party size must be between 1 and 20.";
+    errors.partySize = "booking.err.party";
   }
 
   return errors;
 }
 
-// Lists bookings: admins fetch all bookings from the backend; guests see
-// only bookings saved on their own browser.
+// Staff pages list the cafe's bookings; guests see the ones made in this browser for this cafe.
 export async function getBookings(signal) {
-  if (!isAdmin()) {
-    return readLocal();
-  }
-
-  try {
+  if (isStaffPath()) {
     const response = await api.get("/api/bookings", { signal });
     return response.data;
-  } catch (err) {
-    if (isBackendUnavailable(err) && !(signal && signal.aborted)) {
-      return readLocal();
-    }
-    throw err;
   }
+  const slug = getCafeSlug();
+  return readLocal().filter((b) => !b.cafeSlug || b.cafeSlug === slug);
 }
 
+// Resolves only when the server saved the booking.
 export async function createBooking(values, signal) {
   const payload = {
     customerName: values.customerName.trim(),
@@ -110,53 +103,28 @@ export async function createBooking(values, signal) {
     startTime: values.startTime,
     endTime: values.endTime,
     partySize: Number(values.partySize),
-    status: "CONFIRMED",
     cafeTable: values.tableId ? { id: Number(values.tableId) } : null,
   };
 
-  try {
-    const response = await api.post("/api/bookings", payload, { signal });
-    const saved = { ...payload, ...response.data };
-    writeLocal([...readLocal().filter((b) => String(b.id) !== String(saved.id)), saved]);
-    return response.data;
-  } catch (err) {
-    if (!isBackendUnavailable(err)) {
-      throw err;
-    }
-
-    const saved = { ...payload, id: `local-${Date.now()}-${Math.floor(Math.random() * 1000)}`, local: true };
-    writeLocal([...readLocal(), saved]);
-    return saved;
+  const { data } = await api.post("/api/bookings", payload, { signal });
+  if (!data || !data.id) {
+    throw new Error("booking was not saved");
   }
+  const saved = { ...payload, status: "CONFIRMED", ...data, cafeSlug: getCafeSlug() };
+  writeLocal([...readLocal().filter((b) => String(b.id) !== String(saved.id)), saved]);
+  return saved;
 }
 
 export async function cancelBooking(bookingId, signal) {
-  function cancelLocal() {
-    const next = readLocal().map((b) => (String(b.id) === String(bookingId) ? { ...b, status: "CANCELLED" } : b));
-    writeLocal(next);
-    return next.find((b) => String(b.id) === String(bookingId)) || null;
-  }
-
-  if (String(bookingId).startsWith("local-")) {
-    return cancelLocal();
-  }
-
   const stored = readLocal().find((b) => String(b.id) === String(bookingId));
-  const cancelToken = stored && stored.cancelToken ? stored.cancelToken : undefined;
+  const cancelToken = stored?.cancelToken;
 
-  try {
-    const response = await api.put(`/api/bookings/${bookingId}/status`, null, {
-      params: cancelToken ? { status: "CANCELLED", cancelToken } : { status: "CANCELLED" },
-      signal,
-    });
-    if (stored) {
-      cancelLocal();
-    }
-    return response.data;
-  } catch (err) {
-    if (isBackendUnavailable(err)) {
-      return cancelLocal();
-    }
-    throw err;
+  const response = await api.put(`/api/bookings/${bookingId}/status`, null, {
+    params: cancelToken ? { status: "CANCELLED", cancelToken } : { status: "CANCELLED" },
+    signal,
+  });
+  if (stored) {
+    writeLocal(readLocal().map((b) => (String(b.id) === String(bookingId) ? { ...b, status: "CANCELLED" } : b)));
   }
+  return response.data;
 }

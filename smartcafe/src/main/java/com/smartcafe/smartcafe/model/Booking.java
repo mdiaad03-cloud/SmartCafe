@@ -1,4 +1,6 @@
 package com.smartcafe.smartcafe.model;
+import org.hibernate.annotations.Nationalized;
+import com.smartcafe.smartcafe.tenant.CafeOwned;
 import jakarta.persistence.*;
 import lombok.*;
 import java.time.*;
@@ -7,10 +9,11 @@ import java.time.*;
 @Getter 
 @AllArgsConstructor 
 @NoArgsConstructor 
-public class Booking {
+public class Booking extends CafeOwned {
     @Id 
     @GeneratedValue (strategy = GenerationType.IDENTITY)
     private Integer id;
+    @Nationalized
     private String customerName ;
     private String phone;
     private LocalDate bookingDate  ;
