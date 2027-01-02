@@ -1,0 +1,38 @@
+import { afterEach, expect, it, vi } from "vitest";
+import edge from "../../edge.js";
+
+const base = "https://cafe.example";
+afterEach(() => vi.unstubAllGlobals());
+
+it("serves QR deep links through the single-page application", async () => {
+  const request = new Request(base + "/table/123");
+  const assets = { fetch: vi.fn(() => new Response("app")) };
+  expect(await (await edge.fetch(request, { ASSETS: assets })).text()).toBe("app");
+  expect(assets.fetch).toHaveBeenCalledWith(request);
+});
+
+it("forwards guest context only to the fixed API and blocks caching", async () => {
+  const proxy = vi.fn(async () => new Response("{}", { headers: { "set-cookie": "secret" } }));
+  vi.stubGlobal("fetch", proxy);
+  const result = await edge.fetch(new Request(base + "/api/cart?quantity=1", {
+    method: "POST", body: "{}", headers: { origin: base, "X-Cafe": "shop", "X-Session-Token": "session", Cookie: "private" },
+  }));
+  const [url, options] = proxy.mock.calls[0];
+  expect(url).toBe("https://smartcafe-api.onrender.com/api/cart?quantity=1");
+  expect(options.headers.get("x-cafe")).toBe("shop");
+  expect(options.headers.get("x-session-token")).toBe("session");
+  expect(options.headers.has("cookie")).toBe(false);
+  expect(result.headers.has("set-cookie")).toBe(false);
+  expect(result.headers.get("cache-control")).toContain("no-store");
+});
+
+it("rejects foreign origins and never follows upstream redirects", async () => {
+  const proxy = vi.fn(async () => Response.redirect("https://other.example"));
+  vi.stubGlobal("fetch", proxy);
+  const url = base + "/api/orders";
+  expect((await edge.fetch(new Request(url, { headers: { origin: "https://foreign.example" } }))).status).toBe(403);
+  expect(proxy).not.toHaveBeenCalled();
+  expect((await edge.fetch(new Request(url))).status).toBe(502);
+  expect(proxy.mock.calls[0][1].redirect).toBe("manual");
+});
+

@@ -158,17 +158,17 @@ export function useTableMenu({
         const knowsCafe = qrToken ? await openTable() : true;
         if (!current) return;
 
-        const [cats, items] = knowsCafe ? await Promise.all([getCategories(), getMenuItems()]) : [[], []];
+        // Once the cafe is known, the cart can load alongside both menu requests.
+        const [cats, items] = knowsCafe ? await Promise.all([
+          getCategories(),
+          getMenuItems(),
+          (qrToken || sessionToken) ? loadCart() : null,
+        ]) : [[], []];
         if (!current) return;
 
         setCategories(cats);
         setMenuItems(items);
 
-        if (knowsCafe && (qrToken || sessionToken)) {
-          await loadCart();
-        }
-
-        if (!current) return;
         // A later attempt can succeed without a page reload.
         setError((previous) => (previous?.key === "error.loadMenu" ? null : previous));
         setStatus("success");

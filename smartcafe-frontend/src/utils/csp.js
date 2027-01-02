@@ -31,6 +31,11 @@ export function cspPlugin(apiUrl) {
         attrs: { "http-equiv": "Content-Security-Policy", content: buildCsp(apiUrl) },
         injectTo: "head-prepend",
       },
+      ...(apiUrl && /^https?:\/\//.test(apiUrl) ? [{
+        tag: "link",
+        attrs: { rel: "preconnect", href: new URL(apiUrl).origin, crossorigin: "" },
+        injectTo: "head",
+      }] : []),
     ],
   };
 }

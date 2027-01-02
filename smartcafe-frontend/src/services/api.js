@@ -14,6 +14,8 @@ const api = axios.create({
 
 // Staff pages send only the staff token; guest pages send only the table session and the cafe.
 api.interceptors.request.use((config) => {
+  // Bound reads on stalled connections without replaying any writes.
+  if (config.method === "get" && !config.timeout) config.timeout = 12000;
   if (isStaffPath()) {
     const token = getToken();
     if (token) {
