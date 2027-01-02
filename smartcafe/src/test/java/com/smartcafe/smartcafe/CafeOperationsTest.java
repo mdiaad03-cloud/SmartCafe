@@ -269,8 +269,7 @@ public class CafeOperationsTest extends IntegrationTest {
         Guest guest=sitAt(cafe, 5);
         fails(400, "table has an active session", admin(delete("/api/tables/"+id)));
         String rotated=ok(admin(post("/api/tables/"+id+"/rotate-qr")));
-        assertEquals(5, JsonPath.<Integer>read(rotated, "$.length()"));
-        assertTrue(JsonPath.<String>read(rotated, "$.accessCode").matches("\\d{4}"));
+        assertEquals(4, JsonPath.<Integer>read(rotated, "$.length()"));
         assertEquals(5, JsonPath.<Integer>read(rotated, "$.number"));
         fails(404, "Table not found", get("/api/tables/"+qr));
         fails(404, "Table not found", post("/api/session/start/"+qr));

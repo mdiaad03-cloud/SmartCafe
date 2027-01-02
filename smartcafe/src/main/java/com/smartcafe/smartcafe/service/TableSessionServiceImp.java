@@ -1,5 +1,7 @@
 package com.smartcafe.smartcafe.service;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
@@ -9,6 +11,7 @@ import com.smartcafe.smartcafe.config.RateLimit;
 import com.smartcafe.smartcafe.config.RateLimiter;
 import com.smartcafe.smartcafe.dto.EndedSessionView;
 import com.smartcafe.smartcafe.dto.SessionView;
+import com.smartcafe.smartcafe.dto.TableCodeView;
 import com.smartcafe.smartcafe.exception.BusinessException;
 import com.smartcafe.smartcafe.model.Cafe;
 import com.smartcafe.smartcafe.model.CafeTable;
@@ -45,10 +48,15 @@ public class TableSessionServiceImp implements TableSessionService{
        }
        CafeTable cafeTable=cafeTableRepository.findLockedById(tableId).orElseThrow(()->BusinessException.notFound("Table not found"));
        cafeService.checkAcceptingOrders();
-       String narrowKey=tableId+" "+clientAddress;
+       TableSession session=tableSessionRepository.findByCafeTableIdAndStatusOrderByIdDesc(cafeTable.getId(), "ACTIVE").stream().findFirst().orElse(null);
+       if(session==null||session.getAccessToken()==null){
+        throw new BusinessException("table is not open");
+       }
+       // The limits belong to the session, so the next one starts clean.
+       String narrowKey=session.getId()+" "+clientAddress;
        rateLimiter.check(RateLimit.TABLE_CODE, narrowKey);
-       rateLimiter.check(RateLimit.TABLE_CODE_TOTAL, String.valueOf(tableId));
-       if(!tableCodes.matches(cafeTable.getQrToken(), code)){
+       rateLimiter.check(RateLimit.TABLE_CODE_TOTAL, String.valueOf(session.getId()));
+       if(!tableCodes.matches(session.getAccessToken(), code)){
         throw BusinessException.forbidden("wrong table code");
        }
        rateLimiter.reset(RateLimit.TABLE_CODE, narrowKey);
@@ -63,6 +71,26 @@ public class TableSessionServiceImp implements TableSessionService{
        CafeTable first=cafeTableRepository.findActive().stream().findFirst().orElseThrow(()->BusinessException.notFound("Table not found"));
        CafeTable cafeTable=cafeTableRepository.findLockedById(first.getId()).orElseThrow(()->BusinessException.notFound("Table not found"));
        return startOrJoinSession(cafeTable);
+    }
+    @Override
+    @Transactional(readOnly=true)
+    public List<TableCodeView> getTableCodes(){
+       // Ordered by session id, so the newest session of a table wins.
+       Map<Integer,TableCodeView> codes=new LinkedHashMap<>();
+       for(TableSession session:tableSessionRepository.findAllActive()){
+        if(session.getAccessToken()!=null){
+            Integer tableId=session.getCafeTable().getId();
+            codes.put(tableId, new TableCodeView(tableId, tableCodes.of(session.getAccessToken())));
+        }
+       }
+       return List.copyOf(codes.values());
+    }
+    @Override
+    @Transactional
+    public TableCodeView openTable(Integer tableId){
+       CafeTable cafeTable=cafeTableRepository.findLockedById(tableId).orElseThrow(()->BusinessException.notFound("Table not found"));
+       SessionView session=startOrJoinSession(cafeTable);
+       return new TableCodeView(cafeTable.getId(), tableCodes.of(session.sessionToken()));
     }
     private SessionView startOrJoinSession(CafeTable cafeTable){
        Cafe cafe=cafeService.checkAcceptingOrders();

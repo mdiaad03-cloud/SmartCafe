@@ -10,7 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-// Derives a deterministic 4-digit access code per table QR token with zero schema migrations.
+// Derives a 4-digit table code from the session's access token, so it dies with the session and needs no schema change.
 @Component
 public class TableCodes {
     private final byte[] secret;
@@ -21,11 +21,11 @@ public class TableCodes {
         this.secret = key.getBytes(StandardCharsets.UTF_8);
     }
 
-    public String of(String qrToken) {
+    public String of(String sessionToken) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(secret, "HmacSHA256"));
-            byte[] digest = mac.doFinal(("table-code:" + qrToken).getBytes(StandardCharsets.UTF_8));
+            byte[] digest = mac.doFinal(("session-code:" + sessionToken).getBytes(StandardCharsets.UTF_8));
             int value = ((digest[0] & 0x7F) << 24)
                 | ((digest[1] & 0xFF) << 16)
                 | ((digest[2] & 0xFF) << 8)
@@ -56,13 +56,13 @@ public class TableCodes {
         return normalized.matches("[0-9]{4}") ? normalized : null;
     }
 
-    public boolean matches(String qrToken, String raw) {
+    public boolean matches(String sessionToken, String raw) {
         String normalized = normalize(raw);
-        if (normalized == null || qrToken == null || qrToken.isBlank()) {
+        if (normalized == null || sessionToken == null || sessionToken.isBlank()) {
             return false;
         }
         return MessageDigest.isEqual(
-            of(qrToken).getBytes(StandardCharsets.UTF_8),
+            of(sessionToken).getBytes(StandardCharsets.UTF_8),
             normalized.getBytes(StandardCharsets.UTF_8)
         );
     }
