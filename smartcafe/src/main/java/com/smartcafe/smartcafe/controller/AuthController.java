@@ -6,6 +6,7 @@ import com.smartcafe.smartcafe.config.RateLimited;
 import com.smartcafe.smartcafe.dto.AuthView;
 import com.smartcafe.smartcafe.dto.ChangePasswordPayload;
 import com.smartcafe.smartcafe.dto.LoginPayload;
+import com.smartcafe.smartcafe.dto.ProfilePayload;
 import com.smartcafe.smartcafe.dto.SignupPayload;
 import com.smartcafe.smartcafe.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,6 +27,10 @@ public class AuthController {
     @GetMapping("/auth/me")
     public AuthView me(){
         return authService.me();
+    }
+    @PutMapping("/auth/profile")
+    public AuthView updateProfile(@RequestBody ProfilePayload payload){
+        return authService.updateProfile(payload);
     }
     @PostMapping("/auth/change-password")
     public AuthView changePassword(@RequestBody ChangePasswordPayload payload,HttpServletRequest request){

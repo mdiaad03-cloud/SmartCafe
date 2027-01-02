@@ -62,6 +62,7 @@ public class SecurityConfig {
                         // All staff. The order service keeps cancelling and past days from baristas.
                         .requestMatchers(HttpMethod.GET,"/api/auth/me").hasAnyRole(STAFF)
                         .requestMatchers(HttpMethod.POST,"/api/auth/change-password").hasAnyRole(STAFF)
+                        .requestMatchers(HttpMethod.PUT,"/api/auth/profile").hasAnyRole(STAFF)
                         .requestMatchers(HttpMethod.GET,"/api/orders","/api/service-requests").hasAnyRole(STAFF)
                         .requestMatchers(HttpMethod.PUT,"/api/orders/*/status","/api/service-requests/*/done").hasAnyRole(STAFF)
                         // Cash desk
@@ -74,9 +75,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE,"/api/category/deleteCategory/*","/api/item/deleteItem/*","/api/tables/*").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET,"/api/cafe/settings","/api/staff","/api/reports/summary","/api/reports/orders.csv").hasRole("ADMIN")
                         // Platform owner
-                        .requestMatchers(HttpMethod.GET,"/api/admin/overview","/api/admin/cafes","/api/admin/cafes/*/payments").hasRole("SUPER_ADMIN")
+                        .requestMatchers(HttpMethod.GET,"/api/admin/overview","/api/admin/cafes","/api/admin/cafes/*/payments","/api/admin/cafes/*/activity").hasRole("SUPER_ADMIN")
                         .requestMatchers(HttpMethod.PUT,"/api/admin/cafes/*").hasRole("SUPER_ADMIN")
-                        .requestMatchers(HttpMethod.POST,"/api/admin/cafes/*/payments").hasRole("SUPER_ADMIN")
+                        .requestMatchers(HttpMethod.POST,"/api/admin/cafes","/api/admin/cafes/*/payments","/api/admin/cafes/*/owner-access").hasRole("SUPER_ADMIN")
                         .anyRequest().denyAll())
                 .addFilterBefore(Jwtauthfilter,UsernamePasswordAuthenticationFilter.class);
         return http.build();

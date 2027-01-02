@@ -10,22 +10,24 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-// Derives a 4-digit table code from the session's access token, so it dies with the session and needs no schema change.
+// Derives a 4-digit table code from the session's access token and the business day, so it needs no schema change.
+// It dies with the session, and changes at 05:00 Cairo time if the table stays open.
 @Component
 public class TableCodes {
     private final byte[] secret;
+    private final CafeClock cafeClock;
 
     @Autowired
-    public TableCodes(@Value("${app.jwt.secret:}") String secret) {
-        String key = (secret != null && !secret.isBlank()) ? secret : "dev-table-code-secret";
-        this.secret = key.getBytes(StandardCharsets.UTF_8);
+    public TableCodes(@Value("${app.jwt.secret:}") String secret, CafeClock cafeClock) {
+        this.secret = secret.getBytes(StandardCharsets.UTF_8);
+        this.cafeClock = cafeClock;
     }
 
     public String of(String sessionToken) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(secret, "HmacSHA256"));
-            byte[] digest = mac.doFinal(("session-code:" + sessionToken).getBytes(StandardCharsets.UTF_8));
+            byte[] digest = mac.doFinal(("session-code:" + sessionToken + ":" + cafeClock.businessDate()).getBytes(StandardCharsets.UTF_8));
             int value = ((digest[0] & 0x7F) << 24)
                 | ((digest[1] & 0xFF) << 16)
                 | ((digest[2] & 0xFF) << 8)

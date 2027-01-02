@@ -26,6 +26,10 @@ public interface AppUsersRepository extends JpaRepository<AppUsers,Integer> {
     Optional<AppUsers> findLockedById(Integer id);
     @Query("select u from AppUsers u where u.accessRole in ('ADMIN','SUPER_ADMIN') order by u.id")
     List<AppUsers> findOwners();
+    // The first one is the cafe's owner.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from AppUsers u where u.cafeId=:cafeId and u.accessRole='ADMIN' order by u.id")
+    List<AppUsers> findLockedAdmins(Integer cafeId);
     @Transactional
     @Modifying
     @Query("update AppUsers u set u.cafeId=:cafeId where u.cafeId is null")
