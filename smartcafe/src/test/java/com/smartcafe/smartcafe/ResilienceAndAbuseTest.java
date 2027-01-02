@@ -217,4 +217,22 @@ public class ResilienceAndAbuseTest extends IntegrationTest {
         }
         return sb.toString();
     }
+
+    @Test
+    void demoSession_worksOnlyForDemoCafe_neverForOtherCafes() throws Exception {
+        TestCafe other = newCafe();
+        fails(404, "cafe not found", post("/api/session/demo").header("X-Cafe", other.slug()));
+        fails(404, "cafe not found", post("/api/session/demo"));
+
+        // Ensure cafe 1 (demo) has at least one active table in the test DB.
+        String existingTables = ok(get("/api/tables").header("X-Cafe", "demo"));
+        if ("[]".equals(existingTables.trim())) {
+            ok(as(superAdmin(), json(post("/api/tables/addTable"), "{\"number\":1,\"seats\":4}")));
+        }
+
+        mockMvc.perform(post("/api/session/demo").header("X-Cafe", "demo"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.sessionToken").isNotEmpty())
+            .andExpect(jsonPath("$.cafe.slug").value("demo"));
+    }
 }
