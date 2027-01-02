@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import BarChart from "../components/Dashboard/BarChart";
 import { cardClass, ConfirmDialog, ErrorNote, primaryButton, secondaryButton, TextField } from "../components/Dashboard/ui";
 import { errorKey } from "../components/Dashboard/errors";
-import { formatMoney } from "../components/Dashboard/format";
+import { cairoDateTime, formatMoney } from "../components/Dashboard/format";
 import { cafeName, hasOwner, isDemo, shortDate } from "../components/Platform/cafes";
 import CredentialsDialog from "../components/Platform/CredentialsDialog";
 import { StatePill, StatTile, WhatsAppLink } from "../components/Platform/parts";
 import PlatformHeader from "../components/Platform/PlatformHeader";
 import SubscriptionCard from "../components/Platform/SubscriptionCard";
-import { getActivity, getCafes, giveOwnerAccess } from "../services/adminService";
+import { enterCafe, getActivity, getCafes, getSupportEntries, giveOwnerAccess } from "../services/adminService";
+import { startSupport } from "../services/authService";
 import { isEmail } from "../utils/contact";
 import { autoDir } from "../utils/dir";
 import { useI18n } from "../i18n";
@@ -167,8 +168,60 @@ function OwnerCard({ cafe, onAccess }) {
   );
 }
 
+function SupportCard({ cafeId }) {
+  const { t } = useI18n();
+  const [entries, setEntries] = useState(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getSupportEntries(cafeId, controller.signal)
+      .then(setEntries)
+      .catch(() => !controller.signal.aborted && setFailed(true));
+    return () => controller.abort();
+  }, [cafeId]);
+
+  return (
+    <section aria-labelledby="support-title" className={`${cardClass} space-y-2`}>
+      <h2 id="support-title" className="font-display text-base font-extrabold text-ink">{t("own.support.title")}</h2>
+      <p className="text-sm text-muted">{t("own.support.note")}</p>
+      {failed ? (
+        <ErrorNote>{t("own.super.loadError")}</ErrorNote>
+      ) : !entries ? (
+        <p role="status" className="text-sm text-muted">{t("own.loading")}</p>
+      ) : entries.length ? (
+        <ul>
+          {entries.map((entry) => (
+            <li key={entry.id} className="border-t border-dashed border-line py-2 text-sm text-ink first:border-t-0">
+              <bdi dir="ltr">{cairoDateTime(entry.createdAt)}</bdi>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-ink">{t("own.support.empty")}</p>
+      )}
+    </section>
+  );
+}
+
 function CafeHead({ cafe }) {
   const { t, lang } = useI18n();
+  const navigate = useNavigate();
+  const [entering, setEntering] = useState(false);
+  const [error, setError] = useState(null);
+
+  async function enter() {
+    setEntering(true);
+    setError(null);
+    try {
+      startSupport(await enterCafe(cafe.id));
+      navigate("/dashboard");
+    } catch (err) {
+      setError(errorKey(err, "own.super.actionError"));
+      setEntering(false);
+    }
+  }
+
   const contact = [
     cafe.ownerName && <bdi key="name">{cafe.ownerName}</bdi>,
     cafe.phone && <bdi key="phone" dir="ltr">{cafe.phone}</bdi>,
@@ -185,9 +238,19 @@ function CafeHead({ cafe }) {
         {contact.length > 0 && <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">{contact}</p>}
       </div>
       <div className="flex flex-wrap gap-2">
+        {!isDemo(cafe) && (
+          <button type="button" onClick={enter} disabled={entering} className={primaryButton}>
+            {t(entering ? "own.loading" : "own.support.enter")}
+          </button>
+        )}
         <a href={`/c/${encodeURIComponent(cafe.slug)}`} target="_blank" rel="noreferrer" className={secondaryButton}>{t("own.super.openMenu")}</a>
         <WhatsAppLink cafe={cafe} />
       </div>
+      {error && (
+        <div className="w-full">
+          <ErrorNote>{t(error)}</ErrorNote>
+        </div>
+      )}
     </div>
   );
 }
@@ -235,7 +298,7 @@ function SuperCafePage() {
       {cafes && !cafe && <h1 className="font-display text-xl font-extrabold text-ink">{t("own.super.notFound")}</h1>}
       {cafe && (
         <>
-          <CafeHead cafe={cafe} />
+          <CafeHead key={cafe.id} cafe={cafe} />
           <div className={isDemo(cafe) ? "" : "grid items-start gap-6 lg:grid-cols-3"}>
             <div className="min-w-0 space-y-6 lg:col-span-2">
               <ActivitySection key={cafe.id} cafeId={cafe.id} />
@@ -250,6 +313,7 @@ function SuperCafePage() {
                     load();
                   }}
                 />
+                <SupportCard key={cafe.id} cafeId={cafe.id} />
               </div>
             )}
           </div>

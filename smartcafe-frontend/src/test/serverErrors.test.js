@@ -93,6 +93,7 @@ const MESSAGES = [
   "wrong table code",
   "table is not open",
   "platform cafe has no separate owner",
+  "not available in support mode",
 ];
 
 // Technical names stay Latin in Arabic too.

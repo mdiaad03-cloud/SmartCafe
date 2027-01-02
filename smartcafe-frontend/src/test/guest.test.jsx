@@ -173,7 +173,7 @@ describe("table actions", () => {
 });
 
 describe("closed cafe", () => {
-  const banner = "This cafe isn't taking online orders right now. Please ask the staff.";
+  const banner = "This place isn't taking online orders right now. Please ask the staff.";
 
   it("shows the banner and keeps the menu readable but not orderable", async () => {
     saveSession({ ...demoCafe, active: false });
@@ -349,7 +349,7 @@ describe("booking", () => {
   it("shows the disabled message, and dd/mm/yyyy in Arabic", async () => {
     getCafe.mockResolvedValue({ ...demoCafe, bookingEnabled: false });
     const first = open("/c/demo/booking");
-    expect(await screen.findByText("Online booking is off. Please call the cafe.")).toBeInTheDocument();
+    expect(await screen.findByText("Online booking is off. Please call the place.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Book table" })).toBeNull();
     first.unmount();
 

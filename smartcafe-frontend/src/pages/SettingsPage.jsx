@@ -5,7 +5,7 @@ import { publicOrigin, supportLink } from "../components/Dashboard/format";
 import { cardClass, ErrorNote, PageHead, PasswordField, primaryButton, secondaryButton, TextField } from "../components/Dashboard/ui";
 import { getSettings, saveSettings } from "../services/settingsService";
 import { uploadImage } from "../services/menuAdminService";
-import { ADMIN_ROLES, changePassword, hasRole } from "../services/authService";
+import { ADMIN_ROLES, changePassword, hasRole, isSupport } from "../services/authService";
 import { preparePhoto } from "../utils/image";
 import { assetUrl } from "../utils/assets";
 import { readableAccent } from "../utils/contrast";
@@ -338,7 +338,7 @@ function SettingsPage() {
       <PageHead title={t("own.set.title")} />
       <div className="space-y-4">
         {hasRole(ADMIN_ROLES) && <CafeSettings />}
-        <PasswordForm />
+        {!isSupport() && <PasswordForm />}
       </div>
     </div>
   );

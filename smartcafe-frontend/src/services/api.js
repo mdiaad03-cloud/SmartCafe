@@ -1,5 +1,5 @@
 import axios from "axios";
-import { getToken, logout } from "./authService";
+import { getToken, isSupport, leaveSupport, logout } from "./authService";
 import { getCafeSlug, isStaffPath, readStoredSession, slugFromPath } from "../utils/guestSession";
 
 export { assetUrl } from "../utils/assets";
@@ -46,9 +46,17 @@ api.interceptors.response.use(
     }
     const isLogin = (error.config?.url || "").includes("/api/auth/login");
     // An expired or invalid staff token goes back to the login page.
-    if (status === 401 && !isLogin && isStaffPath()) {
-      logout();
-      window.location.assign("/login");
+    // A request still in flight from another sign-in must not end the current one.
+    const sent = error.config?.headers?.Authorization;
+    const stale = Boolean(sent) && sent !== `Bearer ${getToken()}`;
+    if (status === 401 && !isLogin && !stale && isStaffPath()) {
+      if (isSupport()) {
+        leaveSupport();
+        window.location.assign("/super");
+      } else {
+        logout();
+        window.location.assign("/login");
+      }
     }
     return Promise.reject(error);
   }

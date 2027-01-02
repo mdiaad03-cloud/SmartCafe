@@ -7,6 +7,7 @@ import { errorKey } from "../components/Dashboard/errors";
 import { ErrorNote, PageHead } from "../components/Dashboard/ui";
 import { confirmPayment, updateOrderStatus } from "../services/orderService";
 import { ADMIN_ROLES, BOOKING_ROLES, hasRole } from "../services/authService";
+import { useScreenOn } from "../hooks/useScreenOn";
 import { useI18n } from "../i18n";
 
 // The orders board.
@@ -16,6 +17,7 @@ function DashboardPage() {
   const [error, setError] = useState(null);
   const [busyOrderId, setBusyOrderId] = useState(null);
   const [slip, setSlip] = useState(null);
+  useScreenOn();
 
   async function run(orderId, request) {
     setBusyOrderId(orderId);

@@ -109,9 +109,9 @@ describe("dynamic table picker with 4-digit access code", () => {
         </MemoryRouter>
       </I18nProvider>
     );
-    expect(screen.getByText("دي نسخة تجريبية لمنيو الكافيه")).toBeInTheDocument();
+    expect(screen.getByText("دي نسخة تجريبية للمنيو")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "الرئيسية" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("link", { name: "سجّل كافيهك مجانًا" })).toHaveAttribute("href", "/signup");
+    expect(screen.getByRole("link", { name: "سجّل مكانك مجانًا" })).toHaveAttribute("href", "/signup");
     expect(demoView.container.querySelector('header a[href="/"]')).not.toBeNull();
     demoView.unmount();
 
@@ -124,7 +124,7 @@ describe("dynamic table picker with 4-digit access code", () => {
         </MemoryRouter>
       </I18nProvider>
     );
-    expect(screen.queryByText("دي نسخة تجريبية لمنيو الكافيه")).toBeNull();
+    expect(screen.queryByText("دي نسخة تجريبية للمنيو")).toBeNull();
     expect(otherView.container.querySelector('header a[href="/menu"]')).not.toBeNull();
   });
 

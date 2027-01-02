@@ -12,7 +12,7 @@ import { getSummary } from "../services/reportService";
 import { getStaff } from "../services/staffService";
 import { getMenuItems, getCategories } from "../services/menuService";
 import { getTables, getTableQrCodes, getTableCodes } from "../services/tableService";
-import { getActivity, getCafes, getOverview, getPayments } from "../services/adminService";
+import { getActivity, getCafes, getOverview, getPayments, getSupportEntries } from "../services/adminService";
 
 vi.mock("../services/orderService", () => ({ getOrders: vi.fn(), updateOrderStatus: vi.fn(), confirmPayment: vi.fn() }));
 vi.mock("../services/serviceRequestService", () => ({ getServiceRequests: vi.fn(), finishServiceRequest: vi.fn() }));
@@ -21,7 +21,7 @@ vi.mock("../services/reportService", () => ({ getSummary: vi.fn(), getOrdersCsv:
 vi.mock("../services/staffService", () => ({ getStaff: vi.fn(), createStaff: vi.fn(), updateStaff: vi.fn() }));
 vi.mock("../services/menuService", () => ({ getMenuItems: vi.fn(), getCategories: vi.fn() }));
 vi.mock("../services/tableService", () => ({ getTables: vi.fn(), getTableQrCodes: vi.fn(), getTableCodes: vi.fn() }));
-vi.mock("../services/adminService", () => ({ getActivity: vi.fn(), getCafes: vi.fn(), getOverview: vi.fn(), getPayments: vi.fn() }));
+vi.mock("../services/adminService", () => ({ getActivity: vi.fn(), getCafes: vi.fn(), getOverview: vi.fn(), getPayments: vi.fn(), getSupportEntries: vi.fn() }));
 vi.mock("../services/guestService", () => ({ getCafe: vi.fn().mockResolvedValue(null), getBill: vi.fn(), callTable: vi.fn() }));
 vi.mock("../services/authService", async (original) => ({ ...(await original()), fetchMe: vi.fn().mockResolvedValue({}) }));
 
@@ -80,7 +80,7 @@ describe("Arabic owner screens show no Latin text or missing keys", () => {
     ["/dashboard/reports", "متوسط الطلب"],
     ["/dashboard/staff", "سلمى"],
     ["/dashboard/qr", "امسح الكود بالكاميرا واطلب من مكانك"],
-    ["/dashboard/settings", "بيانات الكافيه"],
+    ["/dashboard/settings", "بيانات المكان"],
   ])("%s", async (path, text) => {
     open(path);
     expect((await screen.findAllByText(text)).length).toBeGreaterThan(0);
@@ -101,6 +101,7 @@ describe("Arabic owner screens show no Latin text or missing keys", () => {
     const platformCafe = { ...cafe, id: 5, name: "Mona", nameAr: "كافيه منى", ownerName: "منى", status: "ACTIVE", plan: "PRO", trial: true, active: true, paidUntil: "2027-01-04", daysLeft: 2, createdAt: "2026-12-01T10:00:00" };
     getCafes.mockResolvedValue([platformCafe, { ...platformCafe, id: 1, nameAr: "سمارت كافيه" }]);
     getPayments.mockResolvedValue([{ id: 1, months: 1, amount: 599, method: "CASH", createdAt: "2026-12-01T10:00:00" }]);
+    getSupportEntries.mockResolvedValue([{ id: 1, email: "me@x.co", createdAt: "2027-01-02T10:00:00" }]);
     getActivity.mockResolvedValue({ today: { date: "2027-01-02", revenue: 50, orders: 1 }, unpaidToday: 0, cancelledToday: 0, days: [{ date: "2027-01-02", revenue: 50, orders: 1 }], topItems: [{ name: "Latte", nameAr: "لاتيه", quantity: 3 }] });
     open("/super");
     expect(await screen.findByRole("heading", { name: "محتاج متابعة" })).toBeInTheDocument();
@@ -118,8 +119,8 @@ describe("Arabic owner screens show no Latin text or missing keys", () => {
 
   it.each([
     ["/", "زباينك يطلبوا من"],
-    ["/login", "دخول الكافيه"],
-    ["/signup", "سجّل كافيهك"],
+    ["/login", "دخول المكان"],
+    ["/signup", "سجّل مكانك"],
     ["/privacy", "سياسة الخصوصية"],
     ["/terms", "شروط الاستخدام"],
   ])("public %s", async (path, heading) => {
@@ -133,7 +134,7 @@ describe("Arabic owner screens show no Latin text or missing keys", () => {
   it("the old admin login goes to /login", async () => {
     localStorage.removeItem("smartcafe_token");
     open("/admin/login");
-    expect(await screen.findByRole("heading", { name: "دخول الكافيه" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "دخول المكان" })).toBeInTheDocument();
     expect(window.location.pathname).toBe("/login");
   });
 

@@ -37,12 +37,12 @@ beforeEach(() => vi.resetAllMocks());
 describe("login", () => {
   it("has labelled fields and a link to sign up", () => {
     show("/login");
-    expect(screen.getByRole("heading", { name: "Sign in to your cafe" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Sign in to your place" })).toBeInTheDocument();
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
     expect(screen.getByLabelText("Password")).toHaveAttribute("type", "password");
     fireEvent.click(screen.getByRole("button", { name: "Show password" }));
     expect(screen.getByLabelText("Password")).toHaveAttribute("type", "text");
-    expect(screen.getByRole("link", { name: "Register your cafe" })).toHaveAttribute("href", "/signup");
+    expect(screen.getByRole("link", { name: "Register your place" })).toHaveAttribute("href", "/signup");
   });
 
   it("shows an error and saves nothing when the login fails", async () => {
@@ -88,7 +88,7 @@ describe("role guard", () => {
     signIn("ADMIN", -60);
     expect(getRole()).toBeNull();
     show("/dashboard");
-    expect(screen.getByRole("heading", { name: "Sign in to your cafe" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Sign in to your place" })).toBeInTheDocument();
   });
 
   it("sends staff without the role to the orders board", () => {
@@ -108,7 +108,7 @@ describe("role guard", () => {
 
 describe("signup", () => {
   const fill = (patch = {}) => {
-    const values = { "Cafe name": " Demo ", "Your name": "Mona", "Mobile number": "01012345678", Email: "m@demo.co", Password: "password1", ...patch };
+    const values = { "Cafe or restaurant name": " Demo ", "Your name": "Mona", "Mobile number": "01012345678", Email: "m@demo.co", Password: "password1", ...patch };
     Object.entries(values).forEach(([label, value]) => type(label, value));
   };
   const submit = () => fireEvent.click(screen.getByRole("button", { name: "Start the free trial" }));
@@ -116,7 +116,7 @@ describe("signup", () => {
   it("validates before sending", () => {
     show("/signup");
     submit();
-    expect(screen.getByRole("alert")).toHaveTextContent("Enter the cafe name.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter the cafe or restaurant name.");
     fill({ Password: "short" });
     submit();
     expect(screen.getByRole("alert")).toHaveTextContent("8 to 72");
@@ -149,7 +149,7 @@ describe("signup", () => {
   it.each([
     [409, "email already used", "That email is already used."],
     [429, "too many requests", "Too many requests."],
-    [400, "bad request", "Could not register the cafe."],
+    [400, "bad request", "Could not register your place."],
   ])("explains a %s", async (status, error, message) => {
     api.post.mockRejectedValueOnce(httpError(status, error));
     show("/signup");

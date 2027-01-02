@@ -279,7 +279,7 @@ describe("settings page", () => {
     signIn("BARISTA");
     show(<SettingsPage />);
     expect(screen.getByRole("form", { name: "Change password" })).toBeInTheDocument();
-    expect(screen.queryByRole("form", { name: "Cafe details" })).toBeNull();
+    expect(screen.queryByRole("form", { name: "Place details" })).toBeNull();
     expect(getSettings).not.toHaveBeenCalled();
   });
 });

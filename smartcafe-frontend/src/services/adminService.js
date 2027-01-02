@@ -41,3 +41,14 @@ export async function getPayments(id, signal) {
   const { data } = await api.get(`/api/admin/cafes/${id}/payments`, { signal });
   return data;
 }
+
+// A one-hour sign-in to the cafe's dashboard; the server records every visit.
+export async function enterCafe(id) {
+  const { data } = await api.post(`/api/admin/cafes/${id}/support`);
+  return data;
+}
+
+export async function getSupportEntries(id, signal) {
+  const { data } = await api.get(`/api/admin/cafes/${id}/support`, { signal });
+  return data;
+}

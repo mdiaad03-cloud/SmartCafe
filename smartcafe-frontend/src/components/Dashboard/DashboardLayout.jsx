@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { ADMIN_ROLES, BOOKING_ROLES, fetchMe, getCafeStatus, getRole, getUserName, logout, STAFF_ROLES } from "../../services/authService";
+import { ADMIN_ROLES, BOOKING_ROLES, fetchMe, getCafeStatus, getRole, getUserName, isSupport, leaveSupport, logout, STAFF_ROLES } from "../../services/authService";
 import { getCafe } from "../../services/settingsService";
 import { assetUrl } from "../../utils/assets";
 import { useI18n } from "../../i18n";
@@ -65,6 +65,7 @@ function DashboardLayout() {
   const navigate = useNavigate();
   const { t, lang } = useI18n();
   const role = getRole();
+  const support = isSupport();
   const userName = getUserName();
   const [status, setStatus] = useState(getCafeStatus);
   const [cafe, setCafe] = useState(null);
@@ -92,7 +93,7 @@ function DashboardLayout() {
     [cafe, status, live.orders, live.loading, live.failed, live.updateOrder, reloadCafe]
   );
 
-  const locked = isLocked(status, role, pathname);
+  const locked = !support && isLocked(status, role, pathname);
   const brand = cafe || status;
   const cafeName = brand ? (lang === "ar" ? brand.nameAr || brand.name : brand.name || brand.nameAr) : t("own.brand");
 
@@ -101,10 +102,27 @@ function DashboardLayout() {
     navigate("/login", { replace: true });
   }
 
+  function handleLeaveSupport() {
+    leaveSupport();
+    navigate("/super", { replace: true });
+  }
+
   return (
     <div className="print:bg-white">
       <div className="print:hidden border-b border-line">
-        <div className="container max-md:!px-4 flex flex-wrap items-center justify-between gap-2 pb-2.5">
+        {/* Inside the header block, so the phone layout rules in index.css still match the row below. */}
+        {support && (
+          <div role="status" className="bg-ink text-white">
+            {/* On a phone the language button floats over the end of this bar. */}
+            <div className="container max-md:!px-4 max-md:!pe-20 flex flex-wrap items-center justify-between gap-2 py-2.5">
+              <p className="min-w-0 text-sm font-semibold break-words">{t("own.support.bar", { cafe: cafeName })}</p>
+              <button type="button" onClick={handleLeaveSupport} className={secondaryButton}>
+                {t("own.support.back")}
+              </button>
+            </div>
+          </div>
+        )}
+        <div className={`container max-md:!px-4 flex flex-wrap items-center justify-between gap-2 pb-2.5 ${support ? "md:pt-2.5" : ""}`}>
           <div className="flex items-center gap-2.5 min-w-0">
             {cafe?.logo ? (
               <img src={assetUrl(cafe.logo)} alt="" className="w-11 h-11 rounded-xl object-cover bg-white border border-line" />
@@ -117,7 +135,7 @@ function DashboardLayout() {
               <p className="font-display font-extrabold text-ink truncate"><bdi>{cafeName}</bdi></p>
               <p className="text-[11px] text-muted">
                 {userName && <><bdi>{userName}</bdi> · </>}
-                {t(`own.role.${role}`)}
+                {t(support ? "own.support.role" : `own.role.${role}`)}
               </p>
             </div>
           </div>

@@ -183,14 +183,14 @@ describe("session ended by staff", () => {
   it("clears the session when createOrder answers 400 session is not active", async () => {
     createOrder.mockRejectedValue(httpError(400, "session is not active"));
     render(<App />);
-    fireEvent.click(await screen.findByRole("button", { name: /send order to the bar/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /send order/i }));
     await expectCleared();
   });
 
   it("clears the session when createOrder answers 404 session not found", async () => {
     createOrder.mockRejectedValue(httpError(404, "session not found"));
     render(<App />);
-    fireEvent.click(await screen.findByRole("button", { name: /send order to the bar/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /send order/i }));
     await expectCleared();
     expect(screen.queryByText("session not found")).toBeNull();
   });
@@ -304,7 +304,7 @@ describe("OrderPage", () => {
     expect(getOrder).toHaveBeenCalledWith("5");
     expect(getOrders).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: /pay 224 egp at the bar/i }));
+    fireEvent.click(screen.getByRole("button", { name: /pay 224 egp to the cashier/i }));
     expect(await screen.findByText("Waiting for staff to confirm")).toBeInTheDocument();
   });
 
@@ -330,7 +330,7 @@ describe("OrderPage", () => {
     show();
     expect(await screen.findByText("This order was cancelled. Please ask the staff.")).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Order progress" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /at the bar/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /to the cashier/i })).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(9000));
     expect(getOrder).toHaveBeenCalledTimes(1);
   });

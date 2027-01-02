@@ -1,3 +1,4 @@
+import { dayMonthYear } from "../../utils/date";
 import { parseOrderDate } from "../../utils/time";
 
 const money = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
@@ -24,6 +25,14 @@ export function supportLink(text) {
 }
 
 const cairoDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" });
+
+// "01/06/2030 14:05" in Cairo.
+export function cairoDateTime(value) {
+  const date = parseOrderDate(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const time = date.toLocaleTimeString("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit" });
+  return `${dayMonthYear(cairoDay.format(date))} ${time}`;
+}
 
 // A business day runs from 05:00 to 05:00 in Cairo.
 export const businessDate = (now = new Date()) => cairoDay.format(new Date(now.getTime() - 5 * 3600 * 1000));

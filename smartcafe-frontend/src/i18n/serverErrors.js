@@ -87,4 +87,5 @@ export const SERVER_ERRORS = {
   "wrong table code": "api.wrongTableCode",
   "table is not open": "api.tableNotOpen",
   "platform cafe has no separate owner": "api.platformCafeOwner",
+  "not available in support mode": "api.supportMode",
 };

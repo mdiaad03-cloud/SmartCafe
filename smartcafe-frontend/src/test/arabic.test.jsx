@@ -88,7 +88,7 @@ describe("Arabic screens", () => {
     open("/order/50");
 
     expect(await screen.findByRole("heading", { name: "طلب رقم 5" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "ادفع 224 ج.م عند البار" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "ادفع 224 ج.م للكاشير" })).toBeInTheDocument();
     expect(latinText()).toEqual([]);
   });
 

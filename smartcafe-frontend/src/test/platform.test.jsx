@@ -81,6 +81,7 @@ beforeEach(() => {
     "/api/admin/cafes/5/activity": activity,
     "/api/admin/cafes/1/activity": activity,
     "/api/admin/cafes/5/payments": [{ id: 1, months: 2, amount: 598, method: "INSTAPAY", note: "ref 12", createdAt: "2026-12-01T09:00:00" }],
+    "/api/admin/cafes/5/support": [],
   };
   api.get.mockImplementation(reply);
   api.post.mockImplementation(reply);
@@ -221,7 +222,7 @@ describe("platform page", () => {
 });
 
 describe("adding a cafe", () => {
-  const values = { "Cafe name": " Nile ", "Owner name": "Ali", "Mobile number": "01155555555", Email: " ali@nile.co " };
+  const values = { "Cafe or restaurant name": " Nile ", "Owner name": "Ali", "Mobile number": "01155555555", Email: " ali@nile.co " };
   const submit = () => fireEvent.click(dialog().getByRole("button", { name: "Add a cafe" }));
   const open = async () => {
     show();
@@ -234,8 +235,8 @@ describe("adding a cafe", () => {
     expect(screen.getByLabelText(/^Plan/)).toHaveValue("PRO");
     expect(dialog().getByText("The cafe starts with a 14-day trial.")).toBeInTheDocument();
     const steps = [
-      [{}, "Enter the cafe name."],
-      [{ "Cafe name": "Nile" }, "Enter the owner name."],
+      [{}, "Enter the cafe or restaurant name."],
+      [{ "Cafe or restaurant name": "Nile" }, "Enter the owner name."],
       [{ "Owner name": "Ali", "Mobile number": "12" }, "Enter a valid mobile number."],
       [{ "Mobile number": "01155555555", Email: "ali" }, "Enter a valid email."],
     ];
@@ -249,7 +250,7 @@ describe("adding a cafe", () => {
     server["/api/admin/cafes"] = httpError(409, "email already used");
     submit();
     expect(await dialog().findByText("That email is already used.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Cafe name")).toHaveValue("Nile");
+    expect(screen.getByLabelText("Cafe or restaurant name")).toHaveValue("Nile");
   });
 
   it("shows the login once, keeps it out of storage and closes only with Done", async () => {

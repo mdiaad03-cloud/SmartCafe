@@ -6,6 +6,9 @@ const ROLE_KEY = "smartcafe_role";
 const EMAIL_KEY = "smartcafe_email";
 const NAME_KEY = "smartcafe_user_name";
 const CAFE_KEY = "smartcafe_staff_cafe";
+const AUTH_KEYS = [TOKEN_KEY, ROLE_KEY, EMAIL_KEY, NAME_KEY, CAFE_KEY];
+// The platform owner's own sign-in, kept while inside a cafe's dashboard for support.
+const SUPPORT_KEY = "smartcafe_platform_session";
 
 export const ADMIN_ROLES = ["ADMIN", "SUPER_ADMIN"];
 export const BOOKING_ROLES = ["ADMIN", "SUPER_ADMIN", "CASHIER"];
@@ -35,13 +38,16 @@ export function saveAuth(view) {
 
 export async function login(email, password) {
   const { data } = await api.post("/api/auth/login", { email: email.trim(), password });
+  removeStorage(SUPPORT_KEY);
   saveAuth(data);
   return data;
 }
 
 export async function fetchMe(signal) {
+  const token = getToken();
   const { data } = await api.get("/api/auth/me", { signal });
-  saveAuth(data);
+  // A late answer must not write one account over another (entering or leaving support).
+  if (getToken() === token) saveAuth(data);
   return data;
 }
 
@@ -58,7 +64,34 @@ export async function changePassword(currentPassword, newPassword) {
 }
 
 export function logout() {
-  [TOKEN_KEY, ROLE_KEY, EMAIL_KEY, NAME_KEY, CAFE_KEY].forEach((key) => removeStorage(key));
+  [...AUTH_KEYS, SUPPORT_KEY].forEach((key) => removeStorage(key));
+}
+
+export const isSupport = () => readStorage(SUPPORT_KEY) !== null;
+
+export function startSupport(view) {
+  // Already inside a cafe: the backup is still the platform owner's.
+  if (!isSupport()) {
+    const backup = JSON.stringify(Object.fromEntries(AUTH_KEYS.map((key) => [key, readStorage(key)])));
+    if (!writeStorage(SUPPORT_KEY, backup)) throw new Error("could not keep the platform session");
+  }
+  saveAuth(view);
+}
+
+// Synchronous, so a 401 handler can restore before it leaves the page.
+export function leaveSupport() {
+  let backup = null;
+  try {
+    backup = JSON.parse(readStorage(SUPPORT_KEY));
+  } catch {
+    // Broken backup: sign out below.
+  }
+  if (!backup?.[TOKEN_KEY]) {
+    logout();
+    return;
+  }
+  AUTH_KEYS.forEach((key) => (typeof backup[key] === "string" ? writeStorage(key, backup[key]) : removeStorage(key)));
+  removeStorage(SUPPORT_KEY);
 }
 
 export function getToken() {

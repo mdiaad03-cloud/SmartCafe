@@ -146,7 +146,7 @@ describe("OrderTracker", () => {
 
   it("TC-14 shows the ready message", () => {
     render(<OrderTracker status="READY" />);
-    expect(screen.getByRole("status")).toHaveTextContent(/pick it up/i);
+    expect(screen.getByRole("status")).toHaveTextContent(/your order is ready/i);
   });
 
   it("TC-15 falls back to the first step for an unknown status", () => {
@@ -162,7 +162,7 @@ describe("PaymentMock", () => {
     render(<PaymentMock orderId={5} amount={224} paymentStatus="UNPAID" onRequested={onRequested} />);
 
     fireEvent.click(screen.getByLabelText("Card"));
-    fireEvent.click(screen.getByRole("button", { name: /pay 224 egp at the bar/i }));
+    fireEvent.click(screen.getByRole("button", { name: /pay 224 egp to the cashier/i }));
 
     await waitFor(() => expect(onRequested).toHaveBeenCalledWith({ paymentStatus: "REQUESTED", paymentMethod: "CARD" }));
     expect(payOrder).toHaveBeenCalledWith(5, "CARD");
