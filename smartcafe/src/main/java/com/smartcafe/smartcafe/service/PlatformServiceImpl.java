@@ -80,6 +80,9 @@ public class PlatformServiceImpl implements PlatformService {
             if(!"ACTIVE".equals(payload.status())&&!"SUSPENDED".equals(payload.status())){
                 throw new BusinessException("invalid status");
             }
+            if(Cafe.FIRST_ID.equals(id)&&"SUSPENDED".equals(payload.status())){
+                throw new BusinessException("platform cafe can not be suspended");
+            }
             cafe.setStatus(payload.status());
         }
         if(payload.plan()!=null){
