@@ -31,6 +31,11 @@ public class TableSessionController {
     public SessionView startByCode(@RequestBody(required=false) StartTableCodePayload payload,HttpServletRequest request){
         return tableSessionService.startSessionByCode(payload!=null?payload.tableId():null, payload!=null?payload.code():null, clientAddress.of(request));
     }
+    @RateLimited(RateLimit.SESSION)
+    @PostMapping("demo")
+    public SessionView startDemo(){
+        return tableSessionService.startDemoSession();
+    }
     @PutMapping ("end/{tableId}")
     public EndedSessionView endSession(@PathVariable Integer tableId,@RequestParam(defaultValue="false") boolean force){
         return tableSessionService.endSession(tableId,force);

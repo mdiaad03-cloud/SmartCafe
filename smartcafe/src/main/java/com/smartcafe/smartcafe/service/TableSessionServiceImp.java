@@ -18,6 +18,7 @@ import com.smartcafe.smartcafe.repository.CafeTableRepository;
 import com.smartcafe.smartcafe.repository.OrderRepository;
 import com.smartcafe.smartcafe.repository.ServiceRequestRepository;
 import com.smartcafe.smartcafe.repository.TableSessionRepository;
+import com.smartcafe.smartcafe.tenant.TenantContext;
 import lombok.AllArgsConstructor;
 @Service 
 @AllArgsConstructor 
@@ -51,6 +52,16 @@ public class TableSessionServiceImp implements TableSessionService{
         throw BusinessException.forbidden("wrong table code");
        }
        rateLimiter.reset(RateLimit.TABLE_CODE, narrowKey);
+       return startOrJoinSession(cafeTable);
+    }
+    @Override
+    @Transactional
+    public SessionView startDemoSession(){
+       if(!Cafe.FIRST_ID.equals(TenantContext.get())){
+        throw BusinessException.notFound("cafe not found");
+       }
+       CafeTable first=cafeTableRepository.findActive().stream().findFirst().orElseThrow(()->BusinessException.notFound("Table not found"));
+       CafeTable cafeTable=cafeTableRepository.findLockedById(first.getId()).orElseThrow(()->BusinessException.notFound("Table not found"));
        return startOrJoinSession(cafeTable);
     }
     private SessionView startOrJoinSession(CafeTable cafeTable){
