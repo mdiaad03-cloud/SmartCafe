@@ -152,12 +152,26 @@ public class PlatformTest extends IntegrationTest {
         ok(as(partner, get("/api/auth/me")));
         ok(as(other.token(), get("/api/auth/me")));
         ok(loginRequest(other.email(), PASSWORD));
-        // Without a body, for an owner who was switched off. The password before this one is over too.
-        jdbcTemplate.update("update app_users set active=? where email=?", false, cafe.email());
+        // Without a body, when every admin is switched off: the first one comes back. The password before this one is over too.
+        jdbcTemplate.update("update app_users set active=? where cafe_id=?", false, cafe.id());
         String next=read(ok(ownerAccess(cafe.id(), null)), "$.password");
         fails(401, "Invalid email or password", loginRequest(cafe.email(), password));
         ok(loginRequest(cafe.email(), next));
         assertFalse(output.getAll().contains(password)||output.getAll().contains(next));
+    }
+    @Test
+    void ownerAccess_leavesASwitchedOffAdminOff_whileAnotherOneIsActive() throws Exception{
+        TestCafe cafe=newCafe();
+        String second=unique("second")+"@cafe.test";
+        ok(as(cafe.token(), json(post("/api/staff"), staffJson("Second", second, "ADMIN"))));
+        jdbcTemplate.update("update app_users set active=? where email=?", false, cafe.email());
+        assertEquals(second, read(cafeRow(cafe), "$[0].ownerEmail"));
+        String body=ok(ownerAccess(cafe.id(), null));
+        assertEquals(second, read(body, "$.email"));
+        ok(loginRequest(second, read(body, "$.password")));
+        fails(401, "Invalid email or password", loginRequest(second, PASSWORD));
+        fails(401, "Invalid email or password", loginRequest(cafe.email(), PASSWORD));
+        assertEquals(false, jdbcTemplate.queryForObject("select active from app_users where email=?", Boolean.class, cafe.email()));
     }
     @Test
     void ownerAccess_makesAnOwner_whenThereIsNone() throws Exception{

@@ -34,11 +34,11 @@ public class CafeServiceImpl implements CafeService {
     public Cafe lockCurrentCafe(){
         return cafeRepository.findLockedById(TenantContext.get()).orElseThrow(()->BusinessException.notFound("cafe not found"));
     }
-    // Only guests are stopped when the subscription ended. Staff can still finish open orders.
+    // An ended subscription stops only guests, so staff can finish open orders. A suspended cafe takes no orders from anybody.
     @Override
     public Cafe checkAcceptingOrders(){
         Cafe cafe=getCurrentCafe();
-        if(!CurrentStaff.isSignedIn()&&!isActive(cafe)){
+        if("SUSPENDED".equals(cafe.getStatus())||(!CurrentStaff.isSignedIn()&&!isActive(cafe))){
             throw new BusinessException(HttpStatus.LOCKED, "cafe is not accepting orders");
         }
         return cafe;
