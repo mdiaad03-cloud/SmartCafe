@@ -83,6 +83,7 @@ public class MenuItemController {
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(image.getContentType()))
                 .header("X-Content-Type-Options","nosniff")
+                .header("Content-Security-Policy","default-src 'none'; sandbox")
                 .cacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable())
                 .body(image.getData());
     }

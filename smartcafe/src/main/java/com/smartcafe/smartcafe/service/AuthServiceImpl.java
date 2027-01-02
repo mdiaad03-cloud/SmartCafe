@@ -1,4 +1,5 @@
 package com.smartcafe.smartcafe.service;
+import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
@@ -48,8 +49,16 @@ public class AuthServiceImpl implements AuthService {
     }
     @Override
     public AuthView login(LoginPayload payload,String clientAddress){
+        if(payload==null){
+            passwordEncoder.matches("", dummyHash);
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
+        }
         String email=Texts.normalizeEmail(payload.email());
         String password=payload.password()!=null?payload.password():"";
+        if(email.length()>254||password.getBytes(StandardCharsets.UTF_8).length>72){
+            passwordEncoder.matches("", dummyHash);
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
+        }
         checkGuesses(email, clientAddress);
         AppUsers user=appUsersRepository.findByEmail(email).orElse(null);
         // An unknown email costs the same time as a wrong password.
@@ -75,7 +84,7 @@ public class AuthServiceImpl implements AuthService {
     public AuthView changePassword(ChangePasswordPayload payload,String clientAddress){
         AppUsers user=appUsersRepository.findLockedById(CurrentStaff.get().id()).orElseThrow(()->BusinessException.notFound("user not found"));
         checkGuesses(user.getEmail(), clientAddress);
-        if(payload.currentPassword()==null||!passwordEncoder.matches(payload.currentPassword(), user.getPassword())){
+        if(payload==null||payload.currentPassword()==null||payload.currentPassword().getBytes(StandardCharsets.UTF_8).length>72||!passwordEncoder.matches(payload.currentPassword(), user.getPassword())){
             throw new BusinessException("current password is wrong");
         }
         user.setPassword(passwordEncoder.encode(Texts.password(payload.newPassword())));
@@ -87,7 +96,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public AuthView signup(SignupPayload payload){
-        if(payload.website()!=null&&!payload.website().isBlank()){
+        if(payload==null||(payload.website()!=null&&!payload.website().isBlank())){
             throw new BusinessException("invalid request");
         }
         String cafeName=Texts.required(payload.cafeName(), 80, "cafe name");

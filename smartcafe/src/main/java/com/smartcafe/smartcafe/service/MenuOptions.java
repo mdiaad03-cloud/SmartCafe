@@ -57,6 +57,9 @@ final class MenuOptions {
         return id!=null&&free.remove(id)?id:UUID.randomUUID().toString().substring(0, 13);
     }
     static List<OptionChoice> choose(MenuItem menuItem,List<String> choiceIds){
+        if(choiceIds.size()>MAX_GROUPS*MAX_CHOICES||choiceIds.stream().anyMatch(id->id==null||id.isBlank())){
+            throw new BusinessException("invalid option");
+        }
         Set<String> wanted=new HashSet<>(choiceIds);
         if(wanted.size()!=choiceIds.size()){
             throw new BusinessException("invalid option");
