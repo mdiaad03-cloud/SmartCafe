@@ -10,9 +10,11 @@ import com.smartcafe.smartcafe.dto.BillView;
 import com.smartcafe.smartcafe.dto.EndedSessionView;
 import com.smartcafe.smartcafe.dto.SessionView;
 import com.smartcafe.smartcafe.dto.StartTableCodePayload;
+import com.smartcafe.smartcafe.dto.TableCodeView;
 import com.smartcafe.smartcafe.service.OrderService;
 import com.smartcafe.smartcafe.service.TableSessionService;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.List;
 import lombok.AllArgsConstructor;
 @RestController 
 @RequestMapping ("/api/session")
@@ -35,6 +37,14 @@ public class TableSessionController {
     @PostMapping("demo")
     public SessionView startDemo(){
         return tableSessionService.startDemoSession();
+    }
+    @GetMapping("codes")
+    public List<TableCodeView> getTableCodes(){
+        return tableSessionService.getTableCodes();
+    }
+    @PostMapping("open/{tableId}")
+    public TableCodeView openTable(@PathVariable Integer tableId){
+        return tableSessionService.openTable(tableId);
     }
     @PutMapping ("end/{tableId}")
     public EndedSessionView endSession(@PathVariable Integer tableId,@RequestParam(defaultValue="false") boolean force){

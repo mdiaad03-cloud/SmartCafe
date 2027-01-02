@@ -66,7 +66,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT,"/api/orders/*/status","/api/service-requests/*/done").hasAnyRole(STAFF)
                         // Cash desk
                         .requestMatchers(HttpMethod.PUT,"/api/orders/*/confirm-payment","/api/session/end/*").hasAnyRole(CASH_DESK)
-                        .requestMatchers(HttpMethod.GET,"/api/bookings").hasAnyRole(CASH_DESK)
+                        .requestMatchers(HttpMethod.GET,"/api/bookings","/api/session/codes").hasAnyRole(CASH_DESK)
+                        .requestMatchers(HttpMethod.POST,"/api/session/open/*").hasAnyRole(CASH_DESK)
                         // Cafe owner
                         .requestMatchers(HttpMethod.POST,"/api/category/addCategory","/api/item/addnewItem","/api/item/uploadImage","/api/tables/addTable","/api/tables/*/rotate-qr","/api/staff").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT,"/api/category/updateCategory/*","/api/item/updateItem/*","/api/item/updateAvailability/*","/api/tables/*","/api/staff/*","/api/cafe/settings").hasRole("ADMIN")

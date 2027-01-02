@@ -20,7 +20,6 @@ public class TableServiceImpl implements TableService{
     private final CafeTableRepository cafeTableRepository;
     private final TableSessionRepository tableSessionRepository;
     private final CafeService cafeService;
-    private final TableCodes tableCodes;
     @Override
     @Transactional(readOnly=true)
     public ScannedTableView getByQrToken(String qrToken) {
@@ -95,6 +94,6 @@ public class TableServiceImpl implements TableService{
        return new TableView(t.getId(), t.getNumber(), t.getSeats(), t.getStatus());
     }
     private TableQrCode toQrCode(CafeTable t){
-       return new TableQrCode(t.getId(), t.getNumber(), t.getSeats(), t.getQrToken(), tableCodes.of(t.getQrToken()));
+       return new TableQrCode(t.getId(), t.getNumber(), t.getSeats(), t.getQrToken());
     }
 }

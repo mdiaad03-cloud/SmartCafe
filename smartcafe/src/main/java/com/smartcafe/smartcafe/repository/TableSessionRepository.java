@@ -18,6 +18,8 @@ public interface TableSessionRepository extends JpaRepository<TableSession, Inte
      @Lock(LockModeType.PESSIMISTIC_WRITE)
      @Query("select s from TableSession s where s.cafeTable.id=:tableId and s.status='ACTIVE' order by s.id")
      List<TableSession> findLockedActive(Integer tableId);
+     @Query("select s from TableSession s join fetch s.cafeTable where s.status='ACTIVE' order by s.id")
+     List<TableSession> findAllActive();
      // TenantLookup only.
      @Query("select s.cafeId from TableSession s where s.accessToken=:token")
      Optional<Integer> findCafeIdByAccessToken(String token);
