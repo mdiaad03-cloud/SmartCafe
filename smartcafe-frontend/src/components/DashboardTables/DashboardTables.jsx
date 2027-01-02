@@ -3,7 +3,7 @@ import { secondaryButton } from "../MenuAdmin/fields";
 
 const OPEN = ["PENDING", "PREPARING", "READY"];
 
-function DashboardTables({ tables = [], orders = [], onEndSession, onEdit, onDelete, busyTableId = null }) {
+function DashboardTables({ tables = [], orders = [], codes, onOpen, onEndSession, onEdit, onDelete, busyTableId = null }) {
   const { t } = useI18n();
 
   if (tables.length === 0) {
@@ -27,8 +27,25 @@ function DashboardTables({ tables = [], orders = [], onEndSession, onEdit, onDel
                 {t(occupied ? "own.tables.occupied" : "own.tables.available")}
               </p>
               {occupied && <p className="text-xs text-muted mt-1">{t("own.tables.openCount", { n: open })}</p>}
+              {occupied && codes?.[table.id] && (
+                <div className="mt-2 rounded-xl bg-cream border border-line px-3 py-2 text-center">
+                  <p className="text-xs text-muted">{t("own.tables.code")}</p>
+                  <p dir="ltr" className="font-mono text-2xl font-extrabold tracking-[0.3em]! text-ink">{codes[table.id]}</p>
+                </div>
+              )}
 
               <div className="mt-auto pt-3 grid gap-2">
+                {!occupied && onOpen && (
+                  <button
+                    type="button"
+                    onClick={() => onOpen(table)}
+                    disabled={busyTableId === table.id}
+                    aria-label={t("own.tables.openName", { n: table.number })}
+                    className={`${secondaryButton} w-full`}
+                  >
+                    {t("own.tables.open")}
+                  </button>
+                )}
                 {occupied && onEndSession && (
                   <button
                     type="button"

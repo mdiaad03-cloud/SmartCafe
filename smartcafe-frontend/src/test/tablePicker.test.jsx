@@ -32,6 +32,8 @@ beforeEach(() => {
   Object.defineProperty(navigator, "mediaDevices", { value: undefined, configurable: true });
 });
 
+const scanAr = "الكود غلط أو اتغيّر. اطلب الكود الحالي من الكاشير.";
+
 describe("dynamic table picker with 4-digit access code", () => {
   it("lists all 15 cafe tables, validates 4 digits, supports Arabic digits, and handles wrong code", async () => {
     const tables = Array.from({ length: 15 }, (_, i) => ({
@@ -53,7 +55,7 @@ describe("dynamic table picker with 4-digit access code", () => {
     expect(screen.getByRole("button", { name: "ترابيزة 15" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "ترابيزة 12" }));
-    const codeInput = await screen.findByLabelText("اكتب كود ترابيزة 12 (4 أرقام على الترابيزة)");
+    const codeInput = await screen.findByLabelText("اكتب كود ترابيزة 12 (4 أرقام، اطلبه من الكاشير)");
 
     // Reject short code client-side
     fireEvent.change(codeInput, { target: { value: "12" } });
@@ -65,7 +67,12 @@ describe("dynamic table picker with 4-digit access code", () => {
     startSessionByCode.mockRejectedValueOnce({ response: { status: 403, data: { error: "wrong table code" } } });
     fireEvent.change(codeInput, { target: { value: "0000" } });
     fireEvent.submit(codeInput.closest("form"));
-    expect(await screen.findByText("الكود غلط. راجع الرقم اللي على الترابيزة.")).toBeInTheDocument();
+    expect(await screen.findByText(scanAr)).toBeInTheDocument();
+
+    // The table has no open session yet
+    startSessionByCode.mockRejectedValueOnce({ response: { status: 400, data: { error: "table is not open" } } });
+    fireEvent.submit(codeInput.closest("form"));
+    expect(await screen.findByText("الترابيزة لسه مش مفتوحة. اطلب من الكاشير يفتحها ويديك الكود.")).toBeInTheDocument();
 
     // Arabic-Indic digits normalized before sending
     const started = { id: 9, sessionToken: "tok-xyz", tableId: 12, tableNumber: 12, cafe: { slug: "demo" } };
@@ -76,7 +83,7 @@ describe("dynamic table picker with 4-digit access code", () => {
     await waitFor(() => expect(onSessionStarted).toHaveBeenCalledWith(started));
   });
 
-  it("shows the printable 4-digit access code on QrCodesPage", async () => {
+  it("prints no table code on QrCodesPage", async () => {
     getTableQrCodes.mockResolvedValue([
       { id: 1, number: 1, seats: 4, qrToken: "tok-12345678", accessCode: "4829" },
     ]);
@@ -89,7 +96,9 @@ describe("dynamic table picker with 4-digit access code", () => {
       </I18nProvider>
     );
 
-    expect(await screen.findByText("كود الترابيزة: 4829")).toBeInTheDocument();
+    expect(await screen.findByText("Scan with your camera and order from your seat")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("4829");
+    expect(document.body).not.toHaveTextContent("كود الترابيزة");
   });
 
   it("links the demo logo back to home and shows the demo signup bar only on /c/demo", () => {

@@ -14,7 +14,7 @@ export async function startSession(qrToken, signal) {
   const response = await api.post(`/api/session/start/${encodeURIComponent(qrToken)}`, null, { signal });
   return response.data;
 }
-// Starts or joins a table session using its printed 4-digit table access code.
+// Joins an open table session using its current 4-digit code.
 export async function startSessionByCode(tableId, code) {
   const response = await api.post("/api/session/start-by-code", { tableId, code });
   return response.data;
@@ -22,6 +22,16 @@ export async function startSessionByCode(tableId, code) {
 // Starts or joins the built-in Table 1 demo session (demo cafe only).
 export async function startDemoSession() {
   const response = await api.post("/api/session/demo");
+  return response.data;
+}
+// Fetches the current 4-digit code of every open table (cashier and owner).
+export async function getTableCodes(signal) {
+  const response = await api.get("/api/session/codes", { signal });
+  return response.data;
+}
+// Opens a table for guests, or returns the code of its open session (cashier and owner).
+export async function openTable(tableId) {
+  const response = await api.post(`/api/session/open/${tableId}`);
   return response.data;
 }
 // Fetches every table with its QR token (admin).

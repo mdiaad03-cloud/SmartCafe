@@ -11,7 +11,7 @@ import { getSettings, getCafe } from "../services/settingsService";
 import { getSummary } from "../services/reportService";
 import { getStaff } from "../services/staffService";
 import { getMenuItems, getCategories } from "../services/menuService";
-import { getTables, getTableQrCodes } from "../services/tableService";
+import { getTables, getTableQrCodes, getTableCodes } from "../services/tableService";
 import { getOverview, getCafes } from "../services/adminService";
 
 vi.mock("../services/orderService", () => ({ getOrders: vi.fn(), updateOrderStatus: vi.fn(), confirmPayment: vi.fn() }));
@@ -20,7 +20,7 @@ vi.mock("../services/settingsService", () => ({ getSettings: vi.fn(), saveSettin
 vi.mock("../services/reportService", () => ({ getSummary: vi.fn(), getOrdersCsv: vi.fn() }));
 vi.mock("../services/staffService", () => ({ getStaff: vi.fn(), createStaff: vi.fn(), updateStaff: vi.fn() }));
 vi.mock("../services/menuService", () => ({ getMenuItems: vi.fn(), getCategories: vi.fn() }));
-vi.mock("../services/tableService", () => ({ getTables: vi.fn(), getTableQrCodes: vi.fn() }));
+vi.mock("../services/tableService", () => ({ getTables: vi.fn(), getTableQrCodes: vi.fn(), getTableCodes: vi.fn() }));
 vi.mock("../services/adminService", () => ({ getOverview: vi.fn(), getCafes: vi.fn() }));
 vi.mock("../services/guestService", () => ({ getCafe: vi.fn().mockResolvedValue(null), getBill: vi.fn(), callTable: vi.fn() }));
 vi.mock("../services/authService", async (original) => ({ ...(await original()), fetchMe: vi.fn().mockResolvedValue({}) }));
@@ -56,6 +56,7 @@ beforeEach(() => {
   getMenuItems.mockResolvedValue([]);
   getCategories.mockResolvedValue([]);
   getTables.mockResolvedValue([table]);
+  getTableCodes.mockResolvedValue([{ tableId: 1, code: "4829" }]);
   getTableQrCodes.mockResolvedValue([table]);
   getStaff.mockResolvedValue([{ id: 2, name: "سلمى", email: "", role: "BARISTA", active: true }]);
   getSettings.mockResolvedValue({ ...cafe, slug: "", serviceRate: 0.12, bookingEnabled: true });

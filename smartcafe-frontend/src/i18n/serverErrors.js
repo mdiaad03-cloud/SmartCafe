@@ -84,4 +84,5 @@ export const SERVER_ERRORS = {
   "invalid request type": "api.requestType",
   "invalid payment method": "api.paymentMethod",
   "wrong table code": "api.wrongTableCode",
+  "table is not open": "api.tableNotOpen",
 };

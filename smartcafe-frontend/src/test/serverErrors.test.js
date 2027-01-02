@@ -90,6 +90,7 @@ const MESSAGES = [
   "invalid request type",
   "invalid payment method",
   "wrong table code",
+  "table is not open",
 ];
 
 // Technical names stay Latin in Arabic too.

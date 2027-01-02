@@ -13,7 +13,7 @@ import Banner, { bannerKind } from "../components/Dashboard/Banner";
 import { acknowledge, diffOrders, emptyMemory, unacked, waitingCount } from "../components/Dashboard/alerts";
 import { alarm, chime } from "../components/Dashboard/sound";
 import { confirmPayment, getOrders, updateOrderStatus } from "../services/orderService";
-import { deleteTable, endSession, getTableQrCodes, getTables, rotateQr } from "../services/tableService";
+import { deleteTable, endSession, getTableCodes, getTableQrCodes, getTables, openTable, rotateQr } from "../services/tableService";
 import { finishServiceRequest, getServiceRequests } from "../services/serviceRequestService";
 
 vi.mock("../services/orderService", () => ({ getOrders: vi.fn(), updateOrderStatus: vi.fn(), confirmPayment: vi.fn() }));
@@ -25,6 +25,8 @@ vi.mock("../services/tableService", () => ({
   endSession: vi.fn(),
   getTableQrCodes: vi.fn(),
   rotateQr: vi.fn(),
+  getTableCodes: vi.fn(),
+  openTable: vi.fn(),
 }));
 vi.mock("../services/serviceRequestService", () => ({ getServiceRequests: vi.fn(), finishServiceRequest: vi.fn() }));
 vi.mock("../services/settingsService", () => ({ getCafe: vi.fn().mockResolvedValue({ name: "Demo", nameAr: "ديمو", slug: "demo", phone: "0100" }) }));
@@ -67,6 +69,7 @@ beforeEach(() => {
   getOrders.mockResolvedValue([]);
   getServiceRequests.mockResolvedValue([]);
   getTables.mockResolvedValue([]);
+  getTableCodes.mockResolvedValue([]);
 });
 
 afterEach(() => vi.useRealTimers());
@@ -383,6 +386,42 @@ describe("tables", () => {
     show();
     expect(await screen.findByText("1 of 2 occupied")).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByText("Current table code")).toBeNull();
+    expect(getTableCodes).not.toHaveBeenCalled();
+  });
+
+  it("shows a cashier the current code and opens a free table", async () => {
+    signIn("CASHIER");
+    getTableCodes.mockResolvedValueOnce([{ tableId: 1, code: "4829" }]).mockResolvedValue([
+      { tableId: 1, code: "4829" },
+      { tableId: 2, code: "7310" },
+    ]);
+    openTable.mockResolvedValue({ tableId: 2, code: "7310" });
+    show();
+    expect(await screen.findByText("4829")).toHaveAttribute("dir", "ltr");
+    expect(screen.queryByText("7310")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open table 1" })).toBeNull();
+    getTables.mockResolvedValue([busy, { id: 2, number: 2, seats: 2, status: "OCCUPIED" }]);
+    fireEvent.click(button("Open table 2"));
+    expect(await screen.findByText("7310")).toBeInTheDocument();
+    expect(openTable).toHaveBeenCalledWith(2);
+  });
+
+  it("says when a table could not be opened", async () => {
+    openTable.mockRejectedValue(new Error("offline"));
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Open table 2" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(openTable).toHaveBeenCalledWith(2);
+  });
+
+  it("still lists the tables when the codes can not be loaded", async () => {
+    getTableCodes.mockRejectedValue(new Error("offline"));
+    show();
+    expect(await screen.findByText("1 of 2 occupied")).toBeInTheDocument();
+    expect(button("Open table 2")).toBeEnabled();
+    expect(screen.queryByText("Current table code")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("replaces a QR code only after a warning", async () => {

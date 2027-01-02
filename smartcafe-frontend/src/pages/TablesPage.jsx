@@ -3,7 +3,7 @@ import DashboardTables from "../components/DashboardTables/DashboardTables";
 import { useDashboard } from "../components/Dashboard/context";
 import { errorKey, serverMessage } from "../components/Dashboard/errors";
 import { ConfirmDialog, ErrorNote, Modal, PageHead, primaryButton, secondaryButton, TextField } from "../components/Dashboard/ui";
-import { addTable, deleteTable, endSession, getTables, updateTable } from "../services/tableService";
+import { addTable, deleteTable, endSession, getTableCodes, getTables, openTable, updateTable } from "../services/tableService";
 import { ADMIN_ROLES, BOOKING_ROLES, hasRole } from "../services/authService";
 import { useI18n } from "../i18n";
 
@@ -53,6 +53,8 @@ function TablesPage() {
   const { t } = useI18n();
   const { orders } = useDashboard();
   const [tables, setTables] = useState([]);
+  // tableId -> current code of its open session
+  const [codes, setCodes] = useState({});
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState(null);
   const [busyId, setBusyId] = useState(null);
@@ -60,15 +62,22 @@ function TablesPage() {
   const [dialog, setDialog] = useState(null);
   const [dialogError, setDialogError] = useState(null);
   const admin = hasRole(ADMIN_ROLES);
+  const booking = hasRole(BOOKING_ROLES);
 
   const load = useCallback(async (signal) => {
     try {
-      setTables(await getTables(signal));
+      const [list, openCodes] = await Promise.all([
+        getTables(signal),
+        // A failed codes request keeps the codes already shown.
+        booking ? getTableCodes(signal).catch(() => null) : null,
+      ]);
+      setTables(list);
+      if (openCodes) setCodes(Object.fromEntries(openCodes.map(({ tableId, code }) => [tableId, code])));
       setStatus("ready");
     } catch {
       if (!signal?.aborted) setStatus((s) => (s === "ready" ? s : "error"));
     }
-  }, []);
+  }, [booking]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -101,6 +110,19 @@ function TablesPage() {
     }
   }
 
+  async function openForGuests(table) {
+    setBusyId(table.id);
+    setError(null);
+    try {
+      await openTable(table.id);
+      await load();
+    } catch (err) {
+      setError(errorKey(err, "own.tables.openError"));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function remove(table) {
     setBusyId(table.id);
     try {
@@ -127,14 +149,19 @@ function TablesPage() {
       {status === "loading" ? (
         <p className="text-sm text-muted">{t("own.loading")}</p>
       ) : (
-        <DashboardTables
-          tables={tables}
-          orders={orders}
-          busyTableId={busyId}
-          onEndSession={hasRole(BOOKING_ROLES) ? (table) => end(table, false) : undefined}
-          onEdit={admin ? (table) => open("form", table) : undefined}
-          onDelete={admin ? (table) => open("delete", table) : undefined}
-        />
+        <>
+          {booking && tables.length > 0 && <p className="mb-3 text-xs text-muted">{t("own.tables.codeHint")}</p>}
+          <DashboardTables
+            tables={tables}
+            orders={orders}
+            codes={codes}
+            busyTableId={busyId}
+            onOpen={booking ? openForGuests : undefined}
+            onEndSession={booking ? (table) => end(table, false) : undefined}
+            onEdit={admin ? (table) => open("form", table) : undefined}
+            onDelete={admin ? (table) => open("delete", table) : undefined}
+          />
+        </>
       )}
 
       {dialog?.type === "form" && (
