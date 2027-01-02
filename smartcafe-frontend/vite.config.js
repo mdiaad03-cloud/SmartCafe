@@ -19,6 +19,10 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), tailwindcss(), cspPlugin(env.VITE_API_BASE_URL)],
+    define: mode === "production" ? {
+      "import.meta.env.VITE_PUBLIC_URL": JSON.stringify(env.VITE_PUBLIC_URL || "https://smartcafe-web.smartcafe-frontend.workers.dev"),
+      "import.meta.env.VITE_SUPPORT_WHATSAPP": JSON.stringify(env.VITE_SUPPORT_WHATSAPP || "201068646465"),
+    } : {},
     server: { proxy: apiProxy },
     preview: { proxy: apiProxy },
     test: {

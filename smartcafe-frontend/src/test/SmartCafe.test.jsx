@@ -65,6 +65,13 @@ describe("utils", () => {
     expect(extractQrToken("")).toBeNull();
   });
 
+  it("accepts existing table links but rejects paths inside the token", () => {
+    const root = "https://smartcafe-web.smartcafe-frontend.workers.dev";
+    expect(extractQrToken(buildTableUrl("table-123456", root))).toBe("table-123456");
+    expect(extractQrToken(root + "/table/abc%2Fdefghij")).toBeNull();
+    expect(extractQrToken(root + "/table/not%3Fa-token")).toBeNull();
+  });
+
   it("TC-04 builds the table URL without double slashes", () => {
     expect(buildTableUrl("tok", "https://cafe.test/")).toBe("https://cafe.test/table/tok");
   });

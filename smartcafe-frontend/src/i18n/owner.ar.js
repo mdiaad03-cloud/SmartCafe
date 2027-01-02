@@ -1,4 +1,8 @@
 export default {
+  "own.site.sales": "احجز عرض توضيحي على واتساب",
+  "own.site.salesMessage": "السلام عليكم، عايز أجرب سمارت كافيه وأعرف تفاصيل الاشتراك للكافيه بتاعي.",
+  "own.qr.zip": "نزّل كل الأكواد في ملف مضغوط",
+  "own.qr.zipError": "تعذّر تجهيز الأكواد. جرّب تاني.",
   "own.lang.other": "English",
   "own.brand": "سمارت كافيه",
   "own.close": "إغلاق",

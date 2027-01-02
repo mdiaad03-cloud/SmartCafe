@@ -24,6 +24,9 @@ it("forwards guest context only to the fixed API and blocks caching", async () =
   expect(options.headers.has("cookie")).toBe(false);
   expect(result.headers.has("set-cookie")).toBe(false);
   expect(result.headers.get("cache-control")).toContain("no-store");
+  expect(result.headers.get("x-content-type-options")).toBe("nosniff");
+  expect(result.headers.get("x-frame-options")).toBe("DENY");
+  expect(result.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
 });
 
 it("rejects foreign origins and never follows upstream redirects", async () => {
@@ -34,5 +37,23 @@ it("rejects foreign origins and never follows upstream redirects", async () => {
   expect(proxy).not.toHaveBeenCalled();
   expect((await edge.fetch(new Request(url))).status).toBe(502);
   expect(proxy.mock.calls[0][1].redirect).toBe("manual");
+});
+
+it("returns 503 with security headers when upstream rejects", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => {
+    throw new Error("network down");
+  }));
+  const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const result = await edge.fetch(new Request(base + "/api/cafe"));
+    expect(result.status).toBe(503);
+    expect(result.headers.get("cache-control")).toContain("no-store");
+    expect(result.headers.get("x-frame-options")).toBe("DENY");
+    expect(result.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(result.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+    expect(errSpy).toHaveBeenCalled();
+  } finally {
+    errSpy.mockRestore();
+  }
 });
 

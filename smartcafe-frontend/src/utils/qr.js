@@ -15,7 +15,9 @@ export function extractQrToken(text) {
   try {
     const url = new URL(value);
     const match = url.pathname.match(/\/table\/([^/]+)\/?$/);
-    return match ? decodeURIComponent(match[1]) : null;
+    if (!match || !["https:", "http:"].includes(url.protocol)) return null;
+    const token = decodeURIComponent(match[1]);
+    return /^[A-Za-z0-9-]{8,}$/.test(token) ? token : null;
   } catch {
     // Not a URL, so it may be a bare token.
   }

@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { supportLink } from "../components/Dashboard/format";
 import HeroMock from "../components/Site/HeroMock";
 import { useI18n } from "../i18n";
 
@@ -46,6 +47,7 @@ function Lines({ keys, dark }) {
 
 function LandingPage() {
   const { t } = useI18n();
+  const sales = supportLink(t("own.site.salesMessage"));
 
   return (
     <>
@@ -64,6 +66,7 @@ function LandingPage() {
               <Link to="/signup" className={`${cta} bg-coral text-white`}>{t("own.site.cta")}</Link>
               <Link to="/c/demo" className={`${cta} border-2 border-ink text-ink`}>{t("own.site.demo")}</Link>
             </div>
+            {sales && <a href={sales} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex min-h-11 items-center text-sm font-bold underline underline-offset-4">{t("own.site.sales")}</a>}
           </div>
           <HeroMock />
         </div>

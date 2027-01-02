@@ -394,6 +394,7 @@ describe("tables", () => {
       </MemoryRouter>
     );
     expect(await screen.findByText("Scan with your camera and order from your seat")).toBeInTheDocument();
+    expect(button("Download all codes (ZIP)")).toBeEnabled();
     fireEvent.click(button("Replace the code of table 1"));
     expect(screen.getByRole("dialog")).toHaveTextContent("printed code stops working");
     expect(rotateQr).not.toHaveBeenCalled();

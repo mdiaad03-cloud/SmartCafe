@@ -1,4 +1,8 @@
 export default {
+  "own.site.sales": "Book a demo on WhatsApp",
+  "own.site.salesMessage": "Hi, I would like a demo and subscription details for my cafe.",
+  "own.qr.zip": "Download all codes (ZIP)",
+  "own.qr.zipError": "Could not prepare the QR files. Please retry.",
   "own.lang.other": "عربي",
   "own.brand": "Smart Cafe",
   "own.close": "Close",

@@ -49,9 +49,33 @@ function QrCodesPage() {
     window.print();
   }
 
+  async function downloadAll() {
+    setBusy(true);
+    setError(null);
+    try {
+      const { zipSync } = await import("fflate");
+      const files = {};
+      for (const table of tables) {
+        const image = await QRCode.toDataURL(buildTableUrl(table.qrToken), { width: 768, margin: 4 });
+        files[`table-${table.number}-qr.png`] = Uint8Array.from(atob(image.split(",")[1]), c => c.charCodeAt(0));
+      }
+      const url = URL.createObjectURL(new Blob([zipSync(files, { level: 0 })], { type: "application/zip" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${cafe?.slug || "smartcafe"}-tables.zip`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      markPrinted();
+    } catch {
+      setError("own.qr.zipError");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleDownload(table) {
     markPrinted();
-    const dataUrl = await QRCode.toDataURL(buildTableUrl(table.qrToken), { width: 600, margin: 2 });
+    const dataUrl = await QRCode.toDataURL(buildTableUrl(table.qrToken), { width: 768, margin: 4 });
     const link = document.createElement("a");
     link.href = dataUrl;
     link.download = `table-${table.number}-qr.png`;
@@ -80,10 +104,12 @@ function QrCodesPage() {
       <div className="print:hidden">
         <PageHead title={t("own.qr.title")} subtitle={t("own.qr.subtitle")}>
           <Link to="/dashboard/tables" className={secondaryButton}>{t("own.qr.manage")}</Link>
+          <button type="button" onClick={downloadAll} disabled={busy || !tables.length} className={secondaryButton}>{t("own.qr.zip")}</button>
           <button type="button" onClick={handlePrint} disabled={tables.length === 0} className={darkButton}>
             {t("own.qr.printAll")}
           </button>
         </PageHead>
+        {error && !target && <ErrorNote>{t(error)}</ErrorNote>}
         {notice && <p role="status" className="mb-3 rounded-xl bg-mint px-3 py-2 text-sm text-ink">{t("own.qr.rotated")}</p>}
         {status === "loading" && <p className="text-sm text-muted">{t("own.loading")}</p>}
         <ErrorNote>{status === "error" && t("own.qr.loadError")}</ErrorNote>
@@ -105,7 +131,7 @@ function QrCodesPage() {
               </div>
               <p className="mt-2 font-display text-2xl font-extrabold text-ink">{t("own.orders.table", { n: table.number })}</p>
               <div className="my-3 flex justify-center">
-                <QRCodeSVG value={buildTableUrl(table.qrToken)} size={190} marginSize={2} title={t("own.qr.codeTitle", { n: table.number })} />
+                <QRCodeSVG value={buildTableUrl(table.qrToken)} size={190} marginSize={4} title={t("own.qr.codeTitle", { n: table.number })} />
               </div>
               <p lang="ar" dir="rtl" className="text-sm font-bold text-ink">{INSTRUCTION_AR}</p>
               <p lang="en" dir="ltr" className="text-xs text-muted">{INSTRUCTION_EN}</p>
@@ -115,6 +141,7 @@ function QrCodesPage() {
                 </button>
                 <button
                   type="button"
+                  disabled={busy}
                   onClick={() => {
                     setError(null);
                     setNotice(false);

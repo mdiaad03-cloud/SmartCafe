@@ -6,7 +6,7 @@ export async function getTables(signal) {
 }
 // Resolves a QR token to a cafe table.
 export async function getTableByToken(qrToken, signal) {
-  const response = await api.get(`/api/tables/${qrToken}`, { signal });
+  const response = await api.get(`/api/tables/${encodeURIComponent(qrToken)}`, { signal });
   return response.data;
 }
 // Starts an ACTIVE session for the scanned table or returns the existing one.
