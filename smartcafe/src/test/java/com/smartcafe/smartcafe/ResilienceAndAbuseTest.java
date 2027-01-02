@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Base64;
 import java.util.Collections;
+import java.util.HexFormat;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockMultipartFile;
@@ -114,8 +116,10 @@ public class ResilienceAndAbuseTest extends IntegrationTest {
     }
 
     @Test
-    void clientAddress_edgeSecretGuardsRealClientIp() {
-        ClientAddress ca = new ClientAddress(true, "edge-secret-123");
+    void clientAddress_edgeSecretGuardsRealClientIp() throws Exception {
+        String hash = HexFormat.of().formatHex(
+            MessageDigest.getInstance("SHA-256").digest("edge-secret-123".getBytes(StandardCharsets.UTF_8)));
+        ClientAddress ca = new ClientAddress(true, hash);
 
         MockHttpServletRequest valid = new MockHttpServletRequest();
         valid.setRemoteAddr("10.0.0.1");
@@ -149,6 +153,16 @@ public class ResilienceAndAbuseTest extends IntegrationTest {
         hostname.addHeader("X-Edge-Secret", "edge-secret-123");
         hostname.addHeader("X-Real-Client-IP", "evil.example");
         assertEquals("172.64.0.1", ca.of(hostname));
+
+        MockHttpServletRequest hashAsSecret = new MockHttpServletRequest();
+        hashAsSecret.setRemoteAddr("10.0.0.1");
+        hashAsSecret.addHeader("CF-Connecting-IP", "172.64.0.1");
+        hashAsSecret.addHeader("X-Edge-Secret", hash);
+        hashAsSecret.addHeader("X-Real-Client-IP", "197.42.10.20");
+        assertEquals("172.64.0.1", ca.of(hashAsSecret));
+
+        assertEquals("172.64.0.1", new ClientAddress(true, "").of(valid));
+        assertThrows(IllegalArgumentException.class, () -> new ClientAddress(true, "abcd"));
     }
 
     @Test
