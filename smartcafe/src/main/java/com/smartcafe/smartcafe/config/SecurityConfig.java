@@ -75,9 +75,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE,"/api/category/deleteCategory/*","/api/item/deleteItem/*","/api/tables/*").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET,"/api/cafe/settings","/api/item/costs","/api/staff","/api/reports/summary","/api/reports/orders.csv").hasRole("ADMIN")
                         // Platform owner
-                        .requestMatchers(HttpMethod.GET,"/api/admin/overview","/api/admin/cafes","/api/admin/cafes/*/payments","/api/admin/cafes/*/activity").hasRole("SUPER_ADMIN")
+                        .requestMatchers(HttpMethod.GET,"/api/admin/overview","/api/admin/cafes","/api/admin/cafes/*/payments","/api/admin/cafes/*/activity","/api/admin/cafes/*/support").hasRole("SUPER_ADMIN")
                         .requestMatchers(HttpMethod.PUT,"/api/admin/cafes/*").hasRole("SUPER_ADMIN")
-                        .requestMatchers(HttpMethod.POST,"/api/admin/cafes","/api/admin/cafes/*/payments","/api/admin/cafes/*/owner-access").hasRole("SUPER_ADMIN")
+                        .requestMatchers(HttpMethod.POST,"/api/admin/cafes","/api/admin/cafes/*/payments","/api/admin/cafes/*/owner-access","/api/admin/cafes/*/support").hasRole("SUPER_ADMIN")
                         .anyRequest().denyAll())
                 .addFilterBefore(Jwtauthfilter,UsernamePasswordAuthenticationFilter.class);
         return http.build();

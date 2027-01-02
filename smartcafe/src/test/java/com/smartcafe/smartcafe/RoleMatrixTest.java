@@ -48,7 +48,7 @@ public class RoleMatrixTest extends IntegrationTest {
             "GET /api/tables/qr-codes","POST /api/tables/addTable","PUT /api/tables/{id}","DELETE /api/tables/{id}","POST /api/tables/{id}/rotate-qr","GET /api/cafe/settings","PUT /api/cafe/settings");
         all(Access.ADMIN_PRO, "GET /api/staff","POST /api/staff","PUT /api/staff/{id}","GET /api/reports/summary","GET /api/reports/orders.csv");
         all(Access.PLATFORM, "GET /api/admin/overview","GET /api/admin/cafes","PUT /api/admin/cafes/{id}","GET /api/admin/cafes/{id}/payments","POST /api/admin/cafes/{id}/payments",
-            "POST /api/admin/cafes","POST /api/admin/cafes/{id}/owner-access","GET /api/admin/cafes/{id}/activity");
+            "POST /api/admin/cafes","POST /api/admin/cafes/{id}/owner-access","GET /api/admin/cafes/{id}/activity","POST /api/admin/cafes/{id}/support","GET /api/admin/cafes/{id}/support");
     }
     @Autowired
     @Qualifier("requestMappingHandlerMapping")

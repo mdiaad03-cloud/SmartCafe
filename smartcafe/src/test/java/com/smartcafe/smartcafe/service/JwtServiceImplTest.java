@@ -3,6 +3,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 import javax.crypto.SecretKey;
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import com.smartcafe.smartcafe.model.AppUsers;
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.CompressionAlgorithm;
@@ -54,7 +56,21 @@ public class JwtServiceImplTest {
     void validToken_isRead_andFitsTheLimit(){
         String token=service.generateToken(user());
         assertTrue(token.length()<300, "length "+token.length());
-        assertEquals(Optional.of(new JwtService.StaffToken(7, 3)), service.readToken(token));
+        assertEquals(Optional.of(new JwtService.StaffToken(7, 3, null)), service.readToken(token));
+    }
+    @Test
+    void supportToken_namesTheCafe_andLastsOneHour(){
+        String token=service.generateSupportToken(user(), 42);
+        assertEquals(Optional.of(new JwtService.StaffToken(7, 3, 42)), service.readToken(token));
+        Claims claims=Jwts.parser().verifyWith(ourKey).build().parseSignedClaims(token).getPayload();
+        assertEquals(3600000, claims.getExpiration().getTime()-claims.getIssuedAt().getTime());
+    }
+    @Test
+    void wrongSupportCafe_isRejected(){
+        assertEquals(42, service.readToken(claims(SMALL).claim("cafe", 42).signWith(ourKey).compact()).orElseThrow().supportCafeId());
+        for(Object cafe:new Object[]{"42", "", true, 1.5, 3000000000L, List.of(42)}){
+            assertEquals(Optional.empty(), service.readToken(claims(SMALL).claim("cafe", cafe).signWith(ourKey).compact()), cafe.toString());
+        }
     }
     @Test
     void expiredToken_isRejected(){

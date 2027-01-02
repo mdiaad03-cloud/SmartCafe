@@ -6,12 +6,15 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.smartcafe.smartcafe.dto.AuthView;
 import com.smartcafe.smartcafe.dto.CafeActivity;
 import com.smartcafe.smartcafe.dto.NewCafePayload;
 import com.smartcafe.smartcafe.dto.NewCafeView;
@@ -21,14 +24,17 @@ import com.smartcafe.smartcafe.dto.PaymentPayload;
 import com.smartcafe.smartcafe.dto.PlatformCafe;
 import com.smartcafe.smartcafe.dto.PlatformCafePayload;
 import com.smartcafe.smartcafe.dto.PlatformOverview;
+import com.smartcafe.smartcafe.dto.StaffUser;
 import com.smartcafe.smartcafe.exception.BusinessException;
 import com.smartcafe.smartcafe.model.AppUsers;
 import com.smartcafe.smartcafe.model.Cafe;
 import com.smartcafe.smartcafe.model.SubscriptionPayment;
+import com.smartcafe.smartcafe.model.SupportEntry;
 import com.smartcafe.smartcafe.repository.AppUsersRepository;
 import com.smartcafe.smartcafe.repository.CafeRepository;
 import com.smartcafe.smartcafe.repository.PlatformStatsRepository;
 import com.smartcafe.smartcafe.repository.SubscriptionPaymentRepository;
+import com.smartcafe.smartcafe.repository.SupportEntryRepository;
 import lombok.AllArgsConstructor;
 // Only for SUPER_ADMIN: this is the one service that works across cafes.
 @Service
@@ -41,11 +47,13 @@ public class PlatformServiceImpl implements PlatformService {
     private final CafeRepository cafeRepository;
     private final AppUsersRepository appUsersRepository;
     private final SubscriptionPaymentRepository subscriptionPaymentRepository;
+    private final SupportEntryRepository supportEntryRepository;
     private final PlatformStatsRepository platformStatsRepository;
     private final CafeService cafeService;
     private final CafeClock cafeClock;
     private final CafeCreator cafeCreator;
     private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
     @Override
     @Transactional(readOnly=true)
     public PlatformOverview getOverview(){
@@ -194,6 +202,33 @@ public class PlatformServiceImpl implements PlatformService {
         PlatformStatsRepository.DayTotals now=totals.getOrDefault(today, PlatformStatsRepository.DayTotals.NONE);
         return new CafeActivity(days.get(days.size()-1), Money.of(now.unpaid()).doubleValue(), now.cancelled(), days,
             platformStatsRepository.findTopItemsOfCafe(id, today.minusDays(ACTIVITY_DAYS-1), today, TOP_ITEMS));
+    }
+    @Override
+    @Transactional
+    public AuthView enterCafe(Integer id){
+        if(Cafe.FIRST_ID.equals(id)){
+            throw new BusinessException("platform cafe has no separate owner");
+        }
+        Cafe cafe=lockCafe(id);
+        StaffUser staff=CurrentStaff.get();
+        // A password change that ends this sign-in right now must not leave a support token with the new version behind.
+        AppUsers user=appUsersRepository.findById(staff.id()).filter(u->Objects.equals(u.getTokenVersion(), staff.tokenVersion()))
+            .orElseThrow(()->new BusinessException(HttpStatus.UNAUTHORIZED, "not signed in"));
+        SupportEntry entry=new SupportEntry();
+        entry.setCafeId(cafe.getId());
+        entry.setEmail(staff.email());
+        entry.setCreatedAt(cafeClock.nowUtc());
+        supportEntryRepository.save(entry);
+        StaffUser support=staff.forSupport(cafe.getId(), cafe.getPlan());
+        return new AuthView(jwtService.generateSupportToken(user, cafe.getId()), support.email(), support.name(), support.role(), cafeService.toStatus(cafe));
+    }
+    @Override
+    @Transactional(readOnly=true)
+    public List<SupportEntry> getSupportEntries(Integer id){
+        if(!cafeRepository.existsById(id)){
+            throw BusinessException.notFound("cafe not found");
+        }
+        return supportEntryRepository.findTop5ByCafeIdOrderByIdDesc(id);
     }
     private Cafe lockCafe(Integer id){
         return cafeRepository.findLockedById(id).orElseThrow(()->BusinessException.notFound("cafe not found"));

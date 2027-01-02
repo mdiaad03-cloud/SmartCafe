@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import com.smartcafe.smartcafe.dto.AuthView;
 import com.smartcafe.smartcafe.dto.CafeActivity;
 import com.smartcafe.smartcafe.dto.NewCafePayload;
 import com.smartcafe.smartcafe.dto.NewCafeView;
@@ -18,6 +19,7 @@ import com.smartcafe.smartcafe.dto.PlatformCafe;
 import com.smartcafe.smartcafe.dto.PlatformCafePayload;
 import com.smartcafe.smartcafe.dto.PlatformOverview;
 import com.smartcafe.smartcafe.model.SubscriptionPayment;
+import com.smartcafe.smartcafe.model.SupportEntry;
 import com.smartcafe.smartcafe.service.PlatformService;
 import lombok.AllArgsConstructor;
 @RestController
@@ -56,5 +58,13 @@ public class PlatformController {
     @GetMapping("/cafes/{id}/activity")
     public CafeActivity getActivity(@PathVariable Integer id){
         return platformService.getActivity(id);
+    }
+    @PostMapping("/cafes/{id}/support")
+    public AuthView enterCafe(@PathVariable Integer id){
+        return platformService.enterCafe(id);
+    }
+    @GetMapping("/cafes/{id}/support")
+    public List<SupportEntry> getSupportEntries(@PathVariable Integer id){
+        return platformService.getSupportEntries(id);
     }
 }
