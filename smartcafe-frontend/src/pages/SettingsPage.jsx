@@ -18,6 +18,8 @@ const toForm = (s) => ({
   name: s.name || "",
   nameAr: s.nameAr || "",
   phone: s.phone || "",
+  whatsapp: s.whatsapp || "",
+  dailyMessage: s.dailyMessage === true,
   logo: s.logo || null,
   accentColor: s.accentColor || null,
   rate: String(Math.round((s.serviceRate || 0) * 1000) / 10),
@@ -178,6 +180,8 @@ function CafeSettings() {
         name: form.name.trim() || form.nameAr.trim(),
         nameAr: form.nameAr.trim(),
         phone: form.phone.trim(),
+        // Left out when sending is off, so the server keeps the saved number.
+        ...(form.dailyMessage && { whatsapp: form.whatsapp.trim() }),
         logo: form.logo,
         accentColor: form.accentColor,
         serviceRate: Math.round(rate * 100) / 10000,
@@ -218,6 +222,9 @@ function CafeSettings() {
         <TextField label={t("own.set.nameAr")} value={form.nameAr} dir={autoDir(form.nameAr)} maxLength={80} onChange={set("nameAr")} />
         <TextField label={t("own.set.nameEn")} value={form.name} dir={autoDir(form.name)} maxLength={80} onChange={set("name")} />
         <TextField label={t("own.set.phone")} type="tel" inputMode="tel" dir="ltr" value={form.phone} maxLength={20} onChange={set("phone")} />
+        {form.dailyMessage && (
+          <TextField label={t("own.set.whatsapp")} help={t("own.set.whatsappHelp")} type="tel" inputMode="tel" dir="ltr" value={form.whatsapp} maxLength={20} onChange={set("whatsapp")} />
+        )}
         <TextField label={t("own.set.rate")} dir="ltr" inputMode="decimal" value={form.rate} onChange={set("rate")} />
         <TextField label={t("own.set.instapay")} dir="ltr" value={form.instapayHandle} maxLength={60} onChange={set("instapayHandle")} />
 

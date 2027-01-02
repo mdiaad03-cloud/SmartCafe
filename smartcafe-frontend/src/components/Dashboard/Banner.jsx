@@ -8,6 +8,7 @@ export function bannerKind(status, today = businessDate()) {
   if (status.active === false) return "expired";
   if (status.daysLeft < 0 || (status.paidUntil && status.paidUntil < today)) return "grace";
   if (status.trial) return "trial";
+  if (typeof status.daysLeft === "number" && status.daysLeft <= 7) return "renew";
   return null;
 }
 
@@ -21,13 +22,16 @@ export default function Banner({ status }) {
   const text =
     kind === "trial"
       ? t(status.daysLeft > 0 ? "own.banner.trial" : "own.banner.trialLast", { n: status.daysLeft })
-      : t(`own.banner.${kind}`);
+      : kind === "renew"
+        ? t(status.daysLeft > 0 ? "own.banner.renew" : "own.banner.renewLast", { n: status.daysLeft })
+        : t(`own.banner.${kind}`);
+  const calm = kind === "trial" || kind === "renew";
 
   return (
     <div
-      role={kind === "trial" ? "status" : "alert"}
+      role={calm ? "status" : "alert"}
       className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold text-ink ${
-        kind === "trial" ? "bg-lavender" : kind === "grace" ? "bg-brand/40" : "bg-pink"
+        calm ? "bg-lavender" : kind === "grace" ? "bg-brand/40" : "bg-pink"
       }`}
     >
       <span>{text}</span>

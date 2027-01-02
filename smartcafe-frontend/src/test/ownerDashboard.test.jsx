@@ -308,6 +308,20 @@ describe("subscription banner", () => {
     expect(bannerKind({ ...base, status: "SUSPENDED", active: false }, "2027-01-01")).toBe("suspended");
   });
 
+  it("reminds about renewal in the last week of a paid subscription", () => {
+    const status = { active: true, status: "ACTIVE", trial: false, paidUntil: "2030-01-01" };
+    expect(bannerKind({ ...status, daysLeft: 8 }, "2027-01-01")).toBeNull();
+    expect(bannerKind({ ...status, daysLeft: null }, "2027-01-01")).toBeNull();
+    expect(bannerKind({ ...status, daysLeft: 3, trial: true }, "2027-01-01")).toBe("trial");
+    vi.stubEnv("VITE_SUPPORT_WHATSAPP", "01012345678");
+    const { rerender } = render(<Banner status={{ ...status, daysLeft: 7 }} />);
+    expect(screen.getByRole("status")).toHaveTextContent("7 days until your subscription renews");
+    expect(screen.getByRole("link")).toBeInTheDocument();
+    rerender(<Banner status={{ ...status, daysLeft: 0 }} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Your subscription ends today");
+    vi.unstubAllEnvs();
+  });
+
   it("links to WhatsApp only when a number is configured", () => {
     const status = { active: true, trial: true, daysLeft: 9, name: "Demo" };
     const { unmount } = render(<Banner status={status} />);

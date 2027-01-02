@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import BarChart from "../components/Dashboard/BarChart";
 import { useDashboard } from "../components/Dashboard/context";
 import { errorKey, needsUpgrade } from "../components/Dashboard/errors";
@@ -43,6 +44,15 @@ function Summary({ report }) {
     <div className="space-y-4">
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
         <Tile label={t("own.rep.revenue")} value={money(report.revenue)} trend={change(report.revenue, report.previous?.revenue)} />
+        {typeof report.profit === "number" ? (
+          <Tile label={t("own.rep.profit")} value={money(report.profit)} note={report.uncostedCount > 0 && t("own.rep.uncosted", { n: report.uncostedCount })} />
+        ) : (
+          <Tile
+            label={t("own.rep.profit")}
+            value="-"
+            note={<Link to="/dashboard/menu" className="inline-flex items-center min-h-[44px] underline">{t("own.rep.addCosts")}</Link>}
+          />
+        )}
         <Tile label={t("own.rep.orders")} value={report.ordersCount} trend={change(report.ordersCount, report.previous?.ordersCount)} />
         <Tile label={t("own.rep.average")} value={money(report.averageOrder)} />
         <Tile label={t("own.rep.unpaid")} value={money(report.unpaidTotal)} />

@@ -96,6 +96,23 @@ describe("report numbers", () => {
 });
 
 describe("reports page", () => {
+  it.each([
+    [{ profit: 640, uncostedCount: 3 }, "640 EGP", "3 sold without a cost aren't counted", "المكسب: 640 ج.م"],
+    [{ profit: 640, uncostedCount: 0 }, "640 EGP", null, "المكسب: 640 ج.م"],
+    [{ profit: null, uncostedCount: 5 }, "-", "Add item costs in the menu", null],
+  ])("shows the profit tile for %o", async (extra, value, note, line) => {
+    getSummary.mockResolvedValue({ ...report, ...extra });
+    show(<ReportsPage />);
+    const tile = (await screen.findByText("Profit")).parentElement;
+    expect(within(tile).getByText(value)).toBeInTheDocument();
+    if (note) expect(tile).toHaveTextContent(note);
+    else expect(tile).toHaveTextContent(/^Profit640 EGP$/);
+    if (extra.profit === null) expect(within(tile).getByRole("link")).toHaveAttribute("href", "/dashboard/menu");
+    const text = summaryText({ ...report, ...extra }, "");
+    if (line) expect(text).toContain(line);
+    else expect(text).not.toContain("المكسب");
+  });
+
   it("shows tiles, charts with a table fallback, cancellations and sharing", async () => {
     getSummary.mockResolvedValue(report);
     show(<ReportsPage />);
@@ -234,6 +251,31 @@ describe("settings page", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Saved");
     fireEvent.click(button("Copy the Menu (view only) link"));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/c\/demo$/)));
+  });
+
+  it("saves and clears the WhatsApp number", async () => {
+    getSettings.mockResolvedValue({ ...settings, whatsapp: "01012345678", dailyMessage: true });
+    saveSettings.mockResolvedValue(settings);
+    show(<SettingsPage />);
+    const input = await screen.findByLabelText(/^WhatsApp number/);
+    expect(input).toHaveValue("01012345678");
+    for (const [typed, sent] of [[" 01198765432 ", "01198765432"], ["", ""]]) {
+      fireEvent.change(input, { target: { value: typed } });
+      fireEvent.click(button("Save"));
+      await waitFor(() => expect(saveSettings).toHaveBeenLastCalledWith(expect.objectContaining({ whatsapp: sent })));
+      await waitFor(() => expect(button("Save")).toBeEnabled());
+    }
+  });
+
+  it.each([{}, { dailyMessage: false }])("hides the WhatsApp number and does not send it when sending is off (%o)", async (extra) => {
+    getSettings.mockResolvedValue({ ...settings, whatsapp: "01012345678", ...extra });
+    saveSettings.mockResolvedValue(settings);
+    show(<SettingsPage />);
+    await screen.findByLabelText("Service charge %");
+    expect(screen.queryByLabelText(/^WhatsApp number/)).toBeNull();
+    fireEvent.click(button("Save"));
+    await waitFor(() => expect(saveSettings).toHaveBeenCalled());
+    expect(saveSettings.mock.lastCall[0]).not.toHaveProperty("whatsapp");
   });
 
   it("shows only the password form to other staff", () => {

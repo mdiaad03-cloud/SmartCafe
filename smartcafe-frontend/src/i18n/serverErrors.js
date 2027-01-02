@@ -14,6 +14,7 @@ export const SERVER_ERRORS = {
   "category already exists": "api.categoryExists",
   "category has items, move or delete them first": "api.categoryHasItems",
   "price must be between 0 and 100000": "api.price",
+  "cost must be between 0 and 100000": "api.cost",
   "image must be at most 500 KB": "api.imageSize",
   "image must be JPEG, PNG or WebP": "api.imageType",
   "category not found": "api.categoryNotFound",
