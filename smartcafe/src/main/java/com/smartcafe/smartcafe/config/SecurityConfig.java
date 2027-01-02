@@ -47,7 +47,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,"/api/item/getAllCategories","/api/item/category/*","/api/item/image/*").permitAll()
                         .requestMatchers(HttpMethod.GET,"/api/tables/qr-codes").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET,"/api/tables","/api/tables/*").permitAll()
-                        .requestMatchers(HttpMethod.POST,"/api/session/start/*").permitAll()
+                        .requestMatchers(HttpMethod.POST,"/api/session/start/*","/api/session/start-by-code").permitAll()
                         .requestMatchers(HttpMethod.GET,"/api/session/bill").permitAll()
                         .requestMatchers(HttpMethod.GET,"/api/cart").permitAll()
                         .requestMatchers(HttpMethod.POST,"/api/cart/items").permitAll()

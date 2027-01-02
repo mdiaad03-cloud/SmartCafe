@@ -6,6 +6,7 @@ import com.smartcafe.smartcafe.model.TableSession;
 
 public interface TableSessionService {
     SessionView startSession(String qrToken);
+    SessionView startSessionByCode(Integer tableId,String code,String clientAddress);
     EndedSessionView endSession(Integer tableId,boolean force);
     // The session of this token, also after it ended: guests can still read their orders.
     TableSession getSession(String token);
